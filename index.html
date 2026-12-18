@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>공포의 야근 탈출 3D</title>
+<title>공포의 야근탈출 3D</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -28,13 +28,14 @@
 <canvas id="scare" class="hide"></canvas>
 <div id="menu" class="ov title">
   <div class="menubox side">
-    <div class="logo"><b>야근탈출</b><i>3D · a night shift escape</i></div>
+    <div class="logo"><em>공포의</em><b>야근탈출 3D</b><i>a night shift escape</i></div>
     <p class="sub">밤 11시 47분. 대표님이 아직 안 가셨다.</p>
     <div id="mMain" class="mb">
       <button id="startBtn" class="t">게임 시작</button>
       <button id="setBtn" class="t">설정</button>
+      <button id="smallBtn" class="t g">👀 눈치 모드 <small class="nm">작은 창 · ` 키 = 엑셀 화면</small></button>
       <button id="quitBtn" class="t q">게임 종료</button>
-      <ul class="keys"><li><b>WASD</b> 이동 · <b>마우스</b> 시점 · <b>Shift</b> 달리기</li><li><b>Space</b> 서랍·캐비닛·문 · <b>F</b> 손전등 · <b>Q</b> 섬광탄 · <b>E</b> 조명탄 · <b>R</b> 미끼 · <b>Esc</b> 일시정지</li></ul>
+      <ul class="keys"><li><span><b>WASD</b> 이동</span> · <span><b>마우스</b> 시점</span> · <span><b>Shift</b> 달리기</span></li><li><span><b>Space</b> 서랍·캐비닛·문</span> · <span><b>F</b> 손전등</span> · <span><b>Q</b> 섬광탄</span></li><li><span><b>E</b> 내비(열쇠 방향)</span> · <span><b>R</b> 미끼</span> · <span><b>Esc</b> 일시정지</span> · <span><b>`</b> 엑셀 화면</span></li></ul>
       <p class="tip">헤드폰 권장 — 발소리 방향이 들려요</p>
     </div>
     <div id="mDiff" class="mb hide">
@@ -53,5 +54,6 @@
 </div>
 <div id="end" class="ov hide"><div class="menubox"><h1 id="endT"></h1><p id="endS"></p><button id="againBtn">다시 하기 (R)</button></div></div>
 <script type="module" src="game.js"></script>
+<div id="boss" class="hide"><div class="xl-top"><b>📗 2026_4분기_매출정리_최종_진짜최종.xlsx</b><span>— Excel</span></div><div class="xl-bar">파일 &nbsp; 홈 &nbsp; 삽입 &nbsp; 페이지 레이아웃 &nbsp; 수식 &nbsp; 데이터 &nbsp; 검토 &nbsp; 보기</div><div class="xl-fx">fx &nbsp; =SUM(C2:C40)</div><table id="xlT"></table><div class="xl-st">준비 &nbsp; &nbsp; 평균: 4,812 &nbsp; 개수: 312 &nbsp; 합계: 1,501,344</div></div>
 </body>
 </html>

@@ -107,3 +107,43 @@ canvas{display:block}
 #stat{top:16px}
 #toast{max-width:94vw;white-space:pre}
 #toast:not(:empty){font-size:23px}
+
+/* 줄바꿈: 단어 중간에서 안 끊기게 */
+#menu,#hud,#end,#toast,#obj,#big{word-break:keep-all;overflow-wrap:break-word}
+#menu .logo b,#menu.title .menubox button,#menu.title h2{white-space:nowrap}
+#menu .logo b{font-size:clamp(40px,min(7vw,11vh),96px)}
+#menu.title .menubox.side{width:clamp(340px,46vw,560px)}
+#menu.title .menubox button small.nm{display:block;font:600 14px 'Malgun Gothic';color:#6c717b;white-space:nowrap}
+#menu.title .menubox button.d small{white-space:normal}
+/* 작은 창(눈치 모드·좁은 창): 글자·칸 줄이고 꽉 차게 */
+body.small #menu.title .menubox.side{width:100%;padding:5vh 6vw}
+body.small #menu .logo b{font-size:clamp(34px,9vw,60px)}
+body.small #menu.title .menubox button{font-size:22px;padding:5px 0 5px 26px}
+body.small #menu.title .menubox button.q,body.small #menu.title .menubox button.g{font-size:17px}
+body.small #menu.title #mDiff button.d{font-size:20px}
+body.small #menu.title .keys,body.small #menu.title .tip,body.small #menu.title .sub{display:none}
+body.small #stat{font-size:13px;padding:4px 7px;top:6px;left:6px}
+body.small #timer{font-size:14px;top:6px;right:8px}
+body.small #obj{font-size:13px;top:6px;padding:4px 10px;max-width:60vw}
+body.small #arrow{top:34px}body.small #arrow b{font-size:26px}body.small #arrow span{font-size:12px}
+body.small #big{font-size:34px}body.small #big div{font-size:14px}
+body.small #toast:not(:empty){font-size:14px;padding:6px 12px;bottom:56px}
+body.small #prompt{font-size:14px!important}
+body.small #items{bottom:6px;right:6px;gap:4px}body.small #items div{font-size:11px;padding:3px 6px}
+body.small #stam{width:120px;bottom:8px}
+body.small #mini{transform:scale(.6);transform-origin:left bottom;left:6px;bottom:6px}
+/* ` 키: 엑셀처럼 보이는 화면 */
+#boss{position:fixed;inset:0;z-index:50;background:#fff;color:#222;font:13px 'Malgun Gothic',sans-serif;display:flex;flex-direction:column}
+#boss.hide{display:none}
+#boss .xl-top{background:#1e6e42;color:#fff;padding:6px 12px;display:flex;gap:10px}#boss .xl-top span{opacity:.7}
+#boss .xl-bar{background:#f3f3f3;padding:6px 12px;border-bottom:1px solid #ddd;color:#444}
+#boss .xl-fx{padding:4px 12px;border-bottom:1px solid #ddd;color:#555}
+#boss table{border-collapse:collapse;width:100%;table-layout:fixed}#boss{overflow:hidden}
+#boss td{border:1px solid #e1e1e1;padding:2px 8px;min-width:88px;height:20px;white-space:nowrap}
+#boss tr:first-child td,#boss td:first-child{background:#f3f3f3;color:#666;text-align:center;min-width:34px}
+#boss .xl-st{background:#f3f3f3;border-top:1px solid #ddd;padding:3px 12px;color:#666;font-size:12px}
+
+#menu .logo em{font:900 clamp(18px,2.2vw,28px) 'Batang','Nanum Myeongjo',serif;font-style:normal;color:#c0392b;letter-spacing:6px;margin-bottom:6px;white-space:nowrap}
+#menu .logo b{font-size:clamp(36px,min(6vw,10vh),84px)}
+body.small #menu .logo b{font-size:clamp(30px,8vw,52px)}
+#menu .keys span{white-space:nowrap}
