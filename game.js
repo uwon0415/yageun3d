@@ -75,6 +75,38 @@ const T = {
 // ───────── 소리 (WebAudio로 즉석 합성)
 let AC = null, master = null, bgmG = null;
 function ac() { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.9 * SET.sfx; master.connect(AC.destination); bgmG = AC.createGain(); bgmG.gain.value = SET.bgm; bgmG.connect(AC.destination); startDrone(); } return AC; }
+// ───────── 시작화면 BGM: 빗소리 + 낡은 오르골(단조) + 낮은 패드 + 먼 천둥. 브라우저 규칙상 첫 클릭·키 입력 때 시작, 게임 시작하면 서서히 꺼짐
+const MB = { on: false }; window.__mb = MB;
+function menuBgm(on) {
+  const a = ac();
+  if (on) {
+    if (MB.on) return; MB.on = true;
+    const g = a.createGain(); g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(1, a.currentTime + 2.5); g.connect(bgmG); MB.g = g;
+    // 빗소리
+    const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const rn = a.createBufferSource(); rn.buffer = buf; rn.loop = true; const hp = a.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2400; hp.Q.value = 0.4; const rg = a.createGain(); rg.gain.value = 0.09; rn.connect(hp).connect(rg).connect(g); rn.start(); MB.rn = rn;
+    // 패드
+    MB.pad = [55, 82.4, 65.4].map((f, i) => { const o = a.createOscillator(), og = a.createGain(), lp = a.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = i * 7 - 7; lp.type = 'lowpass'; lp.frequency.value = 320; og.gain.value = 0.035; o.connect(lp).connect(og).connect(g); o.start(); return o; });
+    // 오르골 메아리
+    const dl = a.createDelay(1); dl.delayTime.value = 0.42; const fb = a.createGain(); fb.gain.value = 0.38; const dlp = a.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200; dl.connect(dlp).connect(fb).connect(dl); dlp.connect(g); MB.dl = dl;
+    const mel = [69, 72, 76, 75, 72, 69, 68, 71, 0, 69, 72, 76, 77, 76, 72, 74, 71, 0, 64, 69, 72, 71, 68, 64, 65, 64, 0, 0];
+    let step = 0;
+    const tick = () => { if (!MB.on) return; const n = mel[step % mel.length], t0 = a.currentTime + 0.02;
+      if (n) { const f = 440 * Math.pow(2, (n - 69) / 12) * (1 + Math.sin(step * 1.7) * 0.004);   // 살짝 음 나간 오르골
+        for (const [m, v] of [[1, 0.035], [3.01, 0.007], [5.98, 0.0035]]) { const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.value = f * m; og.gain.setValueAtTime(0, t0); og.gain.linearRampToValueAtTime(v, t0 + 0.005); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8); o.connect(og); og.connect(g); og.connect(dl); o.start(t0); o.stop(t0 + 1.9); } }
+      step++; MB.t1 = setTimeout(tick, step % 9 === 0 ? 1400 : 620); };
+    MB.t1 = setTimeout(tick, 1200);
+    // 먼 천둥
+    const thunder = () => { if (!MB.on) return; const t0 = a.currentTime, s = a.createBufferSource(); s.buffer = buf; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140; const tg = a.createGain(); tg.gain.setValueAtTime(0, t0); tg.gain.linearRampToValueAtTime(0.5, t0 + 0.4); tg.gain.exponentialRampToValueAtTime(0.001, t0 + 3.8); s.connect(lp).connect(tg).connect(g); s.start(t0); s.stop(t0 + 4); MB.t2 = setTimeout(thunder, 14000 + Math.random() * 12000); };
+    MB.t2 = setTimeout(thunder, 5000);
+  } else {
+    if (!MB.on) return; MB.on = false; clearTimeout(MB.t1); clearTimeout(MB.t2); const t = a.currentTime, g = MB.g;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 1.5);
+    const rn = MB.rn, pad = MB.pad; setTimeout(() => { try { rn.stop(); pad.forEach(o => o.stop()); g.disconnect(); } catch {} }, 1700);
+  }
+}
+const menuBgmKick = () => { if (G.phase === 'menu' && !TEST) menuBgm(true); };
+addEventListener('pointerdown', menuBgmKick); addEventListener('keydown', menuBgmKick);
 function out(pan = 0) { const a = ac(); const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); p.connect(master); return p; }
 function tone(f, d, type = 'sine', v = 0.05, f2 = null, pan = 0, delay = 0) {
   const a = ac(), t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
@@ -499,7 +531,7 @@ addEventListener('mousemove', e => {
 });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !G.pad) pause(true); });
 renderer.domElement.addEventListener('click', () => { if ((G.phase === 'play' || G.phase === 'chase') && !locked && !TEST) renderer.domElement.requestPointerLock(); });
-function startGame() { ac(); localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
+function startGame() { ac(); menuBgm(false); localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
 
 // ───────── 메뉴: 게임 시작(난이도) · 설정 · 게임 종료 / 일시정지(Esc)
 const panel = (id) => { for (const k of ['mMain', 'mDiff', 'mSet', 'mGo', 'mQuit', 'mPause']) $(k).classList.toggle('hide', k !== id); G.menuPanel = id; };
