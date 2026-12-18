@@ -9,7 +9,8 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.
 const qE = (x, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(_e.set(x, y, z));
 function makeHuman(variant) {
   const slim = variant === 'slim', src = (slim && MODELS.H_slim) || MODELS.H_main;
-  const G = new THREE.Group(), inner = skClone(src), SC = slim ? 1.1 : 1.12; inner.scale.setScalar(SC); G.add(inner);
+  // 키 약 2.3m (사용자: 키가 너무 작다 → 1.32배, 마른 대표님 1.28배)
+  const G = new THREE.Group(), inner = skClone(src), SC = slim ? 1.28 : 1.32; inner.scale.setScalar(SC); G.add(inner);
   const bones = {}, meshes = [];
   // 머리카락·눈썹은 polygonOffset 으로 두피에 묻히지 않게
   inner.traverse(o => {
