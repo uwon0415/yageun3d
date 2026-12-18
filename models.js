@@ -3,7 +3,11 @@ import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
 export const MODELS = {};
 export async function loadModels() {
   const L = new GLTFLoader();
-  for (const f of ['boss', 'props']) {
+  // 대표님 = MPFB(MakeHuman) 사람 모델(tools/build_human.py), 사물 = props
+  await Promise.all([['boss_h', 'H_main'], ['boss_h_slim', 'H_slim']].map(async ([f, k]) => {
+    try { MODELS[k] = (await L.loadAsync(`models/${f}.glb`)).scene; } catch (e) { console.warn('모델 불러오기 실패', f, e); }
+  }));
+  for (const f of MODELS.H_main ? ['props'] : ['boss', 'props']) {
     try { const g = await L.loadAsync(`models/${f}.glb`); for (const c of [...g.scene.children]) MODELS[c.name] = c; }
     catch (e) { console.warn('모델 불러오기 실패', f, e); }
   }

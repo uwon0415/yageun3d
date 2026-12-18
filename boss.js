@@ -2,6 +2,99 @@
 // 실제 사람이라 괴물처럼은 X: 평소엔 «무서운 직장 상사», 쫓아올 때만 안경 너머 눈이 빨갛게 빛남
 import * as THREE from './lib/three.module.js';
 import { MODELS, part } from './models.js';
+import { clone as skClone } from './lib/addons/utils/SkeletonUtils.js';
+
+// ── 사람 모델(MPFB) 대표님: 뼈대를 그룹 기준 회전으로 움직임. 예전 도형 모델과 같은 api(group·head·update) ──
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+const qE = (x, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(_e.set(x, y, z));
+function makeHuman(variant) {
+  const slim = variant === 'slim', src = (slim && MODELS.H_slim) || MODELS.H_main;
+  const G = new THREE.Group(), inner = skClone(src), SC = slim ? 1.1 : 1.12; inner.scale.setScalar(SC); G.add(inner);
+  const bones = {}, meshes = [];
+  // 머리카락·눈썹은 polygonOffset 으로 두피에 묻히지 않게
+  inner.traverse(o => {
+    if (o.isBone) bones[o.name] = o;
+    if (o.isMesh) { o.frustumCulled = false; meshes.push(o); for (const m of [].concat(o.material)) { m.metalness = 0; if (m.roughness < 0.55) m.roughness = 0.55; m.transparent = false; m.depthWrite = true; if (/lash|brow|short0/.test(o.name + m.name)) { m.alphaTest = 0.35; m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } else { m.alphaTest = 0; m.opacity = 1; } } }
+  });
+  G.updateMatrixWorld(true);
+  const restW = {}; for (const n in bones) restW[n] = bones[n].getWorldQuaternion(new THREE.Quaternion());
+  const wp = n => bones[n].getWorldPosition(new THREE.Vector3());
+  const side = n => Math.sign(wp(n).x) || 1;   // 모델 앞 = +z
+  // A자 팔 → 차렷(살짝 벌어짐)으로 내리는 회전(z축)
+  const down = {};
+  for (const s of ['l', 'r']) {
+    const d = wp('lowerarm_' + s).sub(wp('upperarm_' + s)), sx = Math.sign(d.x), a = 0.12;
+    const tx = sx * Math.sin(a), ty = -Math.cos(a), L = Math.hypot(d.x, d.y);
+    down[s] = qE(0, 0, Math.atan2(d.x / L * ty - d.y / L * tx, d.x / L * tx + d.y / L * ty));
+  }
+  const gq = new THREE.Quaternion();
+  function setW(n, D) {   // 그룹 기준 회전 D 를 쉰 자세에 곱함
+    const b = bones[n]; if (!b) return;
+    G.getWorldQuaternion(gq); b.parent.getWorldQuaternion(_q); _q.premultiply(_q2.copy(gq).invert());   // 부모(그룹 기준)
+    b.quaternion.copy(_q.invert()).multiply(_q2.copy(D).multiply(restW[n]));
+  }
+  // head = 게임이 고개 회전을 넣는 칸(다음 프레임에 뼈에 반영). localToWorld 는 얼굴 기준점(anchor)으로: (0,0.28,0.12) ≈ 얼굴 가운데
+  const hb = bones.head, head = new THREE.Object3D(), anchor = new THREE.Object3D(); hb.add(anchor);
+  { const fc = wp('head').add(new THREE.Vector3(0, 0.09 * SC, 0.1 * SC)); anchor.position.copy(hb.worldToLocal(fc.sub(new THREE.Vector3(0, 0.28, 0.12)))); anchor.quaternion.copy(restW.head).invert(); }
+  head.localToWorld = v => anchor.localToWorld(v);
+  // 눈: 쫓아올 때 빨갛게 빛나는 눈동자
+  const eyeMesh = meshes.find(m => /low-poly|eye/i.test(m.name) && !/lash|brow/i.test(m.name)), eyes = [];
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: 0.95, depthTest: true });
+  if (eyeMesh) {
+    const pa = eyeMesh.geometry.attributes.position, acc = { l: [0, 0, 0, 0, -9], r: [0, 0, 0, 0, -9] };   // 실제(뼈 적용) 위치로 눈 중심 찾기
+    for (let i = 0; i < pa.count; i++) { eyeMesh.getVertexPosition(i, _v); eyeMesh.localToWorld(_v); const k = _v.x > 0 ? 'l' : 'r', a = acc[k]; a[0] += _v.x; a[1] += _v.y; a[2] += _v.z; a[3]++; a[4] = Math.max(a[4], _v.z); }
+    for (const k of ['l', 'r']) { const a = acc[k]; if (!a[3]) continue;
+      const p = new THREE.Vector3(a[0] / a[3], a[1] / a[3], a[4] + 0.002);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.0065 * SC, 10, 8), eyeMat); e.position.copy(hb.worldToLocal(p)); e.visible = false; hb.add(e); eyes.push(e); }
+  }
+  const glow = new THREE.PointLight(0xff2010, 1.4, 3.5, 2); { const p = wp('head').add(new THREE.Vector3(0, 0.1, 0.35)); glow.position.copy(hb.worldToLocal(p)); } hb.add(glow);
+  if (slim) {   // 검은 뿔테 안경(눈 위치 기준)
+    const fm = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.35 }), lens = new THREE.MeshStandardMaterial({ color: 0xa9c3d6, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.7 });
+    const gl = new THREE.Group(); hb.add(gl);
+    if (eyes.length === 2) { const c = eyes[0].position.clone().add(eyes[1].position).multiplyScalar(0.5); gl.position.copy(c); gl.quaternion.copy(restW.head.clone().invert()); }
+    const M = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); gl.add(o); return o; }, bx = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+    for (const s of [-1, 1]) { const cx = s * 0.034 * SC, z = 0.018;
+      M(bx(0.05, 0.007, 0.006), fm, cx, 0.016, z); M(bx(0.05, 0.005, 0.006), fm, cx, -0.014, z); M(bx(0.006, 0.03, 0.006), fm, cx - 0.025, 0, z); M(bx(0.006, 0.03, 0.006), fm, cx + 0.025, 0, z);
+      M(bx(0.046, 0.026, 0.002), lens, cx, 0, z + 0.001); const t = M(bx(0.004, 0.006, 0.11), fm, s * 0.075 * SC, 0.012, z - 0.055); t.rotation.y = s * 0.12; }
+    M(bx(0.02, 0.005, 0.006), fm, 0, 0.01, 0.02);
+  }
+  // 손에 든 결재 서류(반려 도장)
+  { const hand = ['hand_l', 'hand_r'].find(n => side(n) > 0);
+    if (hand) {
+      setW('upperarm_' + hand.slice(-1), down[hand.slice(-1)]); G.updateMatrixWorld(true);
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.01), new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(128, 170, (g, w, h) => {
+        g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = '900 20px sans-serif'; g.textAlign = 'center'; g.fillText('결 재', w / 2, 30);
+        g.fillStyle = '#999'; for (let y = 50; y < 150; y += 12) g.fillRect(14, y, w - 28 - (y * 7 % 30), 4);
+        g.strokeStyle = '#c4141c'; g.lineWidth = 4; g.beginPath(); g.arc(96, 140, 16, 0, 6.3); g.stroke(); g.fillStyle = '#c4141c'; g.font = '900 14px sans-serif'; g.fillText('반려', 96, 145); }) }));
+      p.position.copy(wp(hand)).add(new THREE.Vector3(0.02, -0.15, 0.07)); p.rotation.set(-0.15, 0, 0.05); G.add(p); bones[hand].attach(p);
+    } }
+  const legN = ['thigh_l', 'thigh_r'].sort((a, b) => side(a) - side(b)), armN = ['l', 'r'].sort((a, b) => side('upperarm_' + a) - side('upperarm_' + b));
+  let ph = 0;
+  const api = {
+    group: G, head, eyes, glow,
+    update(dt, speed, mode = 'walk', t = 0) {
+      ph += dt * (speed * 2.6 + 0.0001);
+      const amp = Math.min(1, speed / 2.2) * (mode === 'chase' ? 0.9 : 0.5);
+      const bodyX = mode === 'chase' ? 0.3 : mode === 'lean' ? 0.5 : mode === 'stare' ? 1.2 : 0.14;
+      const Db = qE(bodyX); setW('spine_01', Db);
+      for (let i = 0; i < 2; i++) {   // i=0 → 왼쪽(-x)
+        const lg = i ? -Math.sin(ph) * amp : Math.sin(ph) * amp, D = qE(lg);
+        setW(legN[i], D); setW(legN[i].replace('thigh', 'calf'), _q2.copy(D).multiply(qE(Math.max(0, lg) * 1.1 + 0.03)).clone());
+        const s = armN[i], sg = i ? -1 : 1;
+        const ax = mode === 'chase' ? -1.2 + Math.sin(ph * 2 + i) * 0.15 : -sg * Math.sin(ph) * amp * 0.8, fx = mode === 'chase' ? -0.3 : -0.25;
+        const Da = Db.clone().multiply(qE(ax)); setW('upperarm_' + s, Da.clone().multiply(down[s])); setW('lowerarm_' + s, Da.multiply(qE(fx)).multiply(down[s]));
+      }
+      setW('head', Db.clone().multiply(qE(head.rotation.x, head.rotation.y, head.rotation.z)));   // 지난 프레임 게임이 준 고개 회전까지
+      inner.position.y = Math.abs(Math.cos(ph)) * 0.05 * amp;
+      head.rotation.z = mode === 'stare' ? 0.25 + Math.sin(t * 0.8) * 0.06 : mode === 'lean' ? Math.sin(t * 2.2) * 0.35 : mode === 'chase' ? Math.sin(t * 9) * 0.1 : Math.sin(t * 0.7) * 0.05;
+      head.rotation.x = mode === 'lean' ? -0.35 : mode === 'stare' ? -1.2 : -0.12;
+      const red = mode === 'chase' || mode === 'lean' || mode === 'stare';
+      for (const e of eyes) e.visible = red; glow.visible = red;
+    },
+  };
+  api.update(0, 0, 'idle', 0);
+  return api;
+}
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -9,6 +102,7 @@ function canvasTex(w, h, draw) {
 }
 
 export function makeBoss(variant = 'main') {
+  if (MODELS.H_main) return makeHuman(variant);
   const slim = variant === 'slim';   // 두 번째 대표님: 마른 체형 + 검은 뿔테 안경(레퍼런스 사진)
   const P = (n, sx = 1, sz = sx) => { const o = part(n); if (slim) o.scale.set(sx, 1, sz); return o; };
   const G = new THREE.Group();
