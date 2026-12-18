@@ -34,7 +34,9 @@ const LINES = ['어디가노!', '퇴근은 무슨!', '일 다 했나?', '보고�
 
 // ───────── 렌더러·장면
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+const MOBILE = Q.has('mobile') || (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches); if (MOBILE) document.body.classList.add('mobile');
+const mk = t => (MOBILE ? String(t).replace(/\(Space\)/g, '(🖐)').replace(/Space ?/g, '🖐 ') : t);
+renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x09090a); scene.fog = new THREE.FogExp2(0x0b0b0c, 0.07);
@@ -460,7 +462,7 @@ function buildIntro() {
     g2.fillStyle = '#1d2a22'; g2.fillRect(0, 0, w, h);
     g2.fillStyle = '#ffe9a8'; g2.font = '900 36px "Malgun Gothic"'; g2.fillText('🎮 조작법', 24, 54);
     g2.font = '800 25px "Malgun Gothic"'; g2.fillStyle = '#ffffff';
-    [['WASD', '이동'], ['Shift', '달리기 (발소리 큼)'], ['Space', '서랍·캐비닛·문'], ['F', '손전등 켜고 끄기'], ['Q', '💥 섬광탄 (기절)'], ['E', '🧭 내비 (열쇠 방향)'], ['R', '📱 미끼폰 (유인)'], ['Esc', '일시정지']].forEach(([k, t], n) => {
+    (MOBILE ? [['◯ 왼쪽', '끌어서 이동'], ['오른쪽', '밀어서 둘러보기'], ['🏃', '누르는 동안 달리기'], ['🖐', '서랍·캐비닛·문'], ['🔦', '손전등'], ['💥', '섬광탄 (기절)'], ['🧭', '내비 (열쇠 방향)'], ['📱', '미끼폰 (유인)']] : [['WASD', '이동'], ['Shift', '달리기 (발소리 큼)'], ['Space', '서랍·캐비닛·문'], ['F', '손전등 켜고 끄기'], ['Q', '💥 섬광탄 (기절)'], ['E', '🧭 내비 (열쇠 방향)'], ['R', '📱 미끼폰 (유인)'], ['Esc', '일시정지']]).forEach(([k, t], n) => {
       g2.fillStyle = '#ffd966'; g2.fillText(k, 28, 98 + n * 38); g2.fillStyle = '#fff'; g2.fillText(t, 140, 98 + n * 38); });
     g2.fillStyle = '#7bd389'; g2.fillRect(28, 392, 120, 10); g2.fillStyle = '#cfe9d6'; g2.font = '800 20px "Malgun Gothic"';
     g2.fillText('초록 막대 = 체력, 쭉 4초 달림', 160, 404); g2.fillText('다 쓰면 잠깐 못 뜀 · 열쇠 찾을수록 대표님 빨라짐', 28, 438);
@@ -530,8 +532,8 @@ addEventListener('mousemove', e => {
   if (G.paused) return; const k = 0.0022 * SET.sens; if (G.p.hide >= 0) { G.p.peek = clamp((G.p.peek || 0) - e.movementX * k, -0.45, 0.45); G.p.peekP = clamp((G.p.peekP || 0) - e.movementY * k, -0.12, 0.1); return; } G.p.yaw -= e.movementX * k; G.p.pitch = clamp(G.p.pitch - e.movementY * k, -1.3, 1.3);
 });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !G.pad) pause(true); });
-renderer.domElement.addEventListener('click', () => { if ((G.phase === 'play' || G.phase === 'chase') && !locked && !TEST) renderer.domElement.requestPointerLock(); });
-function startGame() { ac(); menuBgm(false); localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
+renderer.domElement.addEventListener('click', () => { if ((G.phase === 'play' || G.phase === 'chase') && !locked && !TEST && !MOBILE) renderer.domElement.requestPointerLock(); });
+function startGame() { ac(); menuBgm(false); if (MOBILE) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch {} } localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
 
 // ───────── 메뉴: 게임 시작(난이도) · 설정 · 게임 종료 / 일시정지(Esc)
 const panel = (id) => { for (const k of ['mMain', 'mDiff', 'mSet', 'mGo', 'mQuit', 'mPause']) $(k).classList.toggle('hide', k !== id); G.menuPanel = id; };
@@ -578,7 +580,7 @@ applySet();
 // 일시정지: 게임 중 Esc(마우스 잠금 풀림) → 계속 / 설정 / 메인 메뉴
 function pause(on) {
   if (on === !!G.paused || !['play', 'chase'].includes(G.phase) || G.scareT > 0) return;
-  G.paused = on; $('menu').classList.toggle('hide', !on); $('menu').classList.toggle('paused', on); if (on) { panel('mPause'); setBack = 'mPause'; if (AC) AC.suspend(); } else { if (AC) AC.resume(); if (!TEST) renderer.domElement.requestPointerLock(); }
+  G.paused = on; $('menu').classList.toggle('hide', !on); $('menu').classList.toggle('paused', on); if (on) { panel('mPause'); setBack = 'mPause'; if (AC) AC.suspend(); } else { if (AC) AC.resume(); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); }
 }
 $('resumeBtn').onclick = () => pause(false);
 $('pSetBtn').onclick = () => { setBack = 'mPause'; panel('mSet'); };
@@ -586,6 +588,7 @@ $('toMainBtn').onclick = () => { location.href = location.pathname + (TEST ? '?t
 
 $('againBtn').onclick = restart;
 $('note').onclick = () => $('note').classList.add('hide');
+document.querySelectorAll('#pad button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if (G.pad != null) padKey({ code: b.dataset.c }); }));
 document.querySelectorAll('#pickbtns button').forEach(b => (b.onclick = () => choose(+b.dataset.i)));
 function restart() { location.href = location.pathname + `?d=${DKEY}&go=1` + (TEST ? '&test' : ''); }
 
@@ -629,7 +632,7 @@ function guide() {
     else if (!p.codeFound) t = '📝 비밀번호 포스트잇 찾기 (서랍 어딘가)';
     else t = '🛗 엘리베이터(미니맵 초록 칸)로 가서 Space';
   }
-  obj.textContent = t; obj.style.display = t && G.phase === 'play' ? 'block' : 'none';
+  obj.textContent = mk(t); obj.style.display = t && G.phase === 'play' ? 'block' : 'none';
   if (tgt && G.phase === 'play') {
     const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
@@ -640,7 +643,7 @@ function guide() {
 
 // ───────── 화면 글
 let toastTimer = 0;
-function toast(s, col = '#fff', ms = 1800) { const t = $('toast'); t.textContent = s; t.style.color = col; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.textContent = ''), ms); }
+function toast(s, col = '#fff', ms = 1800) { const t = $('toast'); t.textContent = mk(s); t.style.color = col; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.textContent = ''), ms); }
 function hud() {
   const p = G.p; if (G.area !== 'maze') { $('stat').innerHTML = '🏢 1층 내 자리 <span style="color:#7bd389">SAFE</span>'; $('items').innerHTML = ''; $('timer').textContent = ''; return; }
   $('stat').innerHTML = `🔑 ${p.keys}/4${p.slots ? ` <small>(꽂음 ${p.slots})</small>` : ''}<br>🔢 ${p.codeFound ? G.code : '????'}<br>${'❤️'.repeat(Math.max(0, p.lives))}${'🖤'.repeat(Math.max(0, DF.lives - p.lives))}${inSafe(p.x, p.z) ? '<br><span style="color:#7bd389">🟩 안전구역</span>' : ''}`;
@@ -1003,7 +1006,7 @@ function startChase() {
   G.boss.group.removeFromParent(); C.add(G.boss.group); G.boss.group.visible = true; G.boss.group.rotation.set(0, Math.PI / 2, 0);
   Object.assign(G.p, { x: 1.5, z: 0, yaw: -Math.PI / 2, pitch: -0.05, stm: 1, ex: false });
   G.bx = -2.5; G.go = G.t + R_READY; $('big').textContent = '';
-  S.boom(); if (!TEST) renderer.domElement.requestPointerLock();
+  S.boom(); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock();
 }
 function chaseTick(dt) {
   const p = G.p, B = G.boss;
@@ -1024,8 +1027,39 @@ function chaseTick(dt) {
 
 // ───────── 플레이어 이동
 let shakeK = 0; const shake = v => (shakeK = Math.max(shakeK, v));
+// ───────── 📱 모바일: 왼쪽 조이스틱 이동 · 오른쪽 끌어서 시점 · 버튼(🖐 행동 🏃 달리기 🔦 💥 🧭 📱 ⏸)
+if (MOBILE) {
+  const tc = document.createElement('div'); tc.id = 'touch'; tc.innerHTML = `<div id="joy"><i></i></div>
+    <button id="tAct">🖐</button><button id="tRun">🏃</button>
+    <div id="tItems"><button id="tFb">💥<b></b></button><button id="tFl">🧭<b></b></button><button id="tDc">📱<b></b></button></div>
+    <button id="tFlash">🔦</button><button id="tPause">⏸</button>`;
+  document.body.appendChild(tc);
+  const joy = $('joy'), knob = joy.firstChild; let jid = null, jc = null, lid = null, lx = 0, ly = 0;
+  const playing = () => (G.phase === 'play' || G.phase === 'chase') && !G.paused && G.pad == null;
+  addEventListener('touchstart', e => { if (!playing()) return; for (const t of e.changedTouches) {
+    if (t.target.closest && t.target.closest('button')) continue;
+    if (t.clientX < innerWidth * 0.42 && jid == null) { jid = t.identifier; jc = [t.clientX, t.clientY]; joy.style.left = t.clientX - 60 + 'px'; joy.style.top = t.clientY - 60 + 'px'; joy.classList.add('on'); G.joy = { x: 0, y: 0 }; }
+    else if (lid == null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; } } }, { passive: true });
+  addEventListener('touchmove', e => { for (const t of e.changedTouches) {
+    if (t.identifier === jid) { let dx = t.clientX - jc[0], dy = t.clientY - jc[1]; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; G.joy = { x: dx / m, y: dy / m }; }
+    else if (t.identifier === lid && playing()) { const k = 0.0042 * SET.sens, mx = t.clientX - lx, my = t.clientY - ly; lx = t.clientX; ly = t.clientY; const p = G.p;
+      if (p.hide >= 0) { p.peek = clamp((p.peek || 0) - mx * k, -0.45, 0.45); p.peekP = clamp((p.peekP || 0) - my * k, -0.12, 0.1); }
+      else { p.yaw -= mx * k; p.pitch = clamp(p.pitch - my * k, -1.2, 1.2); } } }
+    if (playing()) e.preventDefault(); }, { passive: false });
+  const tEnd = e => { for (const t of e.changedTouches) { if (t.identifier === jid) { jid = null; G.joy = null; knob.style.transform = ''; joy.classList.remove('on'); } if (t.identifier === lid) lid = null; } };
+  addEventListener('touchend', tEnd); addEventListener('touchcancel', tEnd);
+  const tap = (id, fn) => $(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (!G.paused) fn(); }, { passive: false });
+  tap('tAct', () => { if (G.phase === 'play') interact(); });
+  tap('tFlash', () => { G.p.flash = !G.p.flash; tone(1800, 0.03, 'square', 0.03); });
+  tap('tFb', () => G.phase === 'play' && useFlashbang()); tap('tFl', () => G.phase === 'play' && useFlare()); tap('tDc', () => G.phase === 'play' && useDecoy());
+  $('tPause').addEventListener('touchstart', e => { e.preventDefault(); pause(!G.paused); }, { passive: false });
+  const run = $('tRun'); run.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); K.ShiftLeft = true; run.classList.add('on'); }, { passive: false });
+  for (const ev of ['touchend', 'touchcancel']) run.addEventListener(ev, () => { K.ShiftLeft = false; run.classList.remove('on'); });
+  setInterval(() => { const it = G.p.it; [['tFb', it.fb], ['tFl', it.fl], ['tDc', it.dc]].forEach(([id, n]) => { $(id).lastChild.textContent = n; $(id).classList.toggle('off', !n); });
+    tc.classList.toggle('show', (G.phase === 'play' || G.phase === 'chase') && !G.paused); $('tItems').style.display = $('tFlash').style.display = G.phase === 'chase' ? 'none' : ''; $('tAct').style.display = G.phase === 'chase' ? 'none' : ''; }, 150);
+}
 function moveP(dt, chase) {
-  const p = G.p, f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+  const p = G.p, jy = G.joy && Math.hypot(G.joy.x, G.joy.y) > 0.18 ? G.joy : null, f = jy ? -jy.y : (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = jy ? jy.x : (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
   const want = K.ShiftLeft || K.ShiftRight, moving = f || s, run = want && !p.ex && p.stm > 0 && moving;
   if (run) { p.stm = Math.max(0, p.stm - dt / DRAIN); if (!p.stm) p.ex = true; } else { p.stm = Math.min(1, p.stm + dt / REC); if (p.ex && p.stm >= REARM) p.ex = false; }
   p.running = run;
@@ -1113,7 +1147,7 @@ function frame(now) {
     else { cam.position.set(p.x, 1.62 + (p.y || 0) + Math.sin(p.bob) * 0.045, p.z); cam.rotation.set(p.pitch, p.yaw, 0); }
     const q = p.hide < 0 ? facingProp() : null;
     $('prompt').style.display = q || p.hide >= 0 ? 'block' : 'none';
-    $('prompt').textContent = p.hide >= 0 ? 'Space 나오기' : q ? (q.type === 'drawer' ? 'Space 서랍 열기' : q.type === 'cab' ? 'Space 캐비닛에 숨기' : q.type === 'stair' ? (G.fin && G.fin.stage === 'escape' ? 'Space 비상계단으로!' : '🔒 비상계단 (잠김)') : q.type === 'down' ? 'Space 계단으로 지하 1층 내려가기' : q.type === 'board' ? 'Space 공지 읽기' : q.type === 'keys' ? 'Space 조작법 보기' : p.slots + p.keys >= 4 ? 'Space 엘리베이터 (비밀번호)' : `E 열쇠 꽂기 (${p.slots + p.keys}/4)`) : '';
+    $('prompt').textContent = mk(p.hide >= 0 ? 'Space 나오기' : q ? (q.type === 'drawer' ? 'Space 서랍 열기' : q.type === 'cab' ? 'Space 캐비닛에 숨기' : q.type === 'stair' ? (G.fin && G.fin.stage === 'escape' ? 'Space 비상계단으로!' : '🔒 비상계단 (잠김)') : q.type === 'down' ? 'Space 계단으로 지하 1층 내려가기' : q.type === 'board' ? 'Space 공지 읽기' : q.type === 'keys' ? 'Space 조작법 보기' : p.slots + p.keys >= 4 ? 'Space 엘리베이터 (비밀번호)' : `E 열쇠 꽂기 (${p.slots + p.keys}/4)`) : '');
     // 열린 서랍 움직임
     for (const dq of G.drawers) if (dq.open && dq.dr.position.z < 0.62) dq.dr.position.z += dt * 1.5;
     for (const dq of G.drawers) if (dq.item && dq.pickT != null) { const u = G.t - dq.pickT; if (u > 0.35) { dq.item.position.y = -0.07 + Math.min(0.25, (u - 0.35) * 0.5); dq.item.rotation.y += dt * 2; } if (u > 1.6 && dq.k !== 'code') { dq.item.visible = false; } }

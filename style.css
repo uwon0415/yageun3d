@@ -147,3 +147,44 @@ body.small #mini{transform:scale(.6);transform-origin:left bottom;left:6px;botto
 #menu .logo b{font-size:clamp(36px,min(6vw,10vh),84px)}
 body.small #menu .logo b{font-size:clamp(30px,8vw,52px)}
 #menu .keys span{white-space:nowrap}
+
+/* 비번 숫자판(터치·마우스 둘 다) */
+#padk{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:12px 0}
+#padk button,#padX{font:800 24px 'Malgun Gothic';padding:10px 0;border:0;border-radius:10px;background:#2b2e33;color:#fff;cursor:pointer}
+#padk button.ok{background:#1f8a4c;font-size:18px}#padX{font-size:15px;padding:6px 18px;margin-top:6px;background:#444}
+/* 📱 모바일 */
+#touch{display:none}#touch.show{display:block}
+#touch button{position:fixed;z-index:8;border:2px solid rgba(255,255,255,.35);background:rgba(20,22,26,.55);color:#fff;border-radius:50%;font-size:26px;width:64px;height:64px;touch-action:none;-webkit-user-select:none;user-select:none}
+#tAct{right:28px;bottom:34px;width:86px!important;height:86px!important;font-size:38px!important;background:rgba(30,110,70,.6)!important}
+#tRun{right:128px;bottom:24px}#tRun.on{background:rgba(120,200,120,.6)}
+#tFlash{right:22px;top:150px;width:52px!important;height:52px!important;font-size:22px!important}
+#tPause{right:22px;top:92px;width:48px!important;height:48px!important;font-size:20px!important}
+#tItems{position:fixed;right:24px;bottom:136px;display:flex;gap:8px;z-index:8}
+#tItems button{position:relative!important;width:54px!important;height:54px!important;font-size:22px!important}
+#tItems b{position:absolute;right:-4px;bottom:-4px;font:800 13px sans-serif;background:#111;border-radius:9px;padding:0 5px}
+#tItems button.off{opacity:.3}
+#joy{position:fixed;left:40px;bottom:40px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);z-index:7;pointer-events:none;opacity:.55}
+#joy.on{opacity:1}#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45)}
+body.mobile #items,body.mobile #menu .keys,body.mobile #smallBtn,body.mobile #pad small.pc,body.mobile #cross{display:none!important}
+body.mobile #mini{transform:scale(.55);transform-origin:left top;top:96px;bottom:auto;left:8px}
+body.mobile #stam{bottom:8px}
+body.mobile,body.mobile canvas{touch-action:none;overscroll-behavior:none}
+#rot{display:none}
+@media (orientation:portrait){body.mobile #rot{display:flex;position:fixed;inset:0;z-index:99;background:#000;color:#fff;align-items:center;justify-content:center;font:700 22px 'Malgun Gothic';text-align:center}}
+@media (max-height:520px){.padbox{padding:8px 22px}.padbox>b{font-size:15px}#padv{font-size:30px;margin:2px 0;letter-spacing:10px}#padk{grid-template-columns:repeat(3,58px);gap:5px;margin:4px 0}#padk button{font-size:19px;padding:5px 0}#padX{padding:3px 14px;margin-top:2px;font-size:13px}}
+/* 12/18 글자 검사 수정 */
+#menu.title .menubox.side{max-height:100vh;overflow-y:auto;box-sizing:border-box;scrollbar-width:thin}
+@media (max-height:760px){#menu.title .menubox.side{padding-top:5vh;padding-bottom:3vh}#menu.title #mDiff button.d,#menu.title #mSet button{font-size:clamp(18px,2.2vw,24px);padding-top:3px;padding-bottom:3px}#menu.title #mDiff button.d small{font-size:12px}#menu.title label{margin:4px 0}}
+@media (max-height:520px){#menu.title .menubox.side{padding:3vh 5vw}#menu .logo b{font-size:clamp(28px,6vw,44px)}#menu .logo em{font-size:14px}#menu .logo i{font-size:12px;margin-top:2px}#menu.title .menubox button{font-size:20px;padding:4px 0 4px 26px;margin:1px 0}#menu.title .menubox button.q,#menu.title .menubox button.g{font-size:16px}#menu.title h2{font-size:22px;margin-bottom:4px}#menu.title #mDiff button.d{font-size:17px;padding:2px 0 2px 26px}#menu.title #mDiff button.d small{font-size:11px}#menu.title label{font-size:14px;margin:2px 0}}
+.pickbox{max-width:94vw;margin:0 auto}.pickbox h2{word-break:keep-all;font-size:clamp(20px,4.5vw,34px)}
+#pickbtns{flex-wrap:wrap;gap:clamp(10px,3vw,40px)}#pickbtns button{width:clamp(80px,22vw,150px)}
+body.small:not(.mobile) #obj{top:auto;bottom:120px}
+body.mobile #toast{top:112px;bottom:auto;max-width:calc(100vw - 220px);white-space:pre-line;word-break:keep-all}
+body.mobile #toast:not(:empty){font-size:15px;padding:6px 12px}
+body.mobile #tFlash{top:92px!important;right:80px!important}
+body.mobile #prompt{top:auto!important;bottom:150px}
+body.mobile #toast{top:104px;max-width:min(424px,calc(100vw - 420px));min-width:220px}
+body.mobile #toast:not(:empty){font-size:14px;line-height:1.35;padding:5px 10px}
+body.mobile #prompt{bottom:22px!important;font-size:16px!important}
+body.mobile #stam{bottom:4px}
+@media (max-height:420px){#menu.title #mDiff button.d small{display:none}#menu.title #mDiff button.d{font-size:18px;padding:4px 0 4px 26px}#menu.title #mDiff h2{font-size:18px}}
