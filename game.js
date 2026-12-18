@@ -35,7 +35,19 @@ const LINES = ['어디가노!', '퇴근은 무슨!', '일 다 했나?', '보고�
 // ───────── 렌더러·장면
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const MOBILE = Q.has('mobile') || (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches); if (MOBILE) document.body.classList.add('mobile');
-if (MOBILE && !(matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone)) (() => { const t = document.createElement('div'); t.id = 'homeTip'; t.innerHTML = '💡 꽉 찬 화면으로 하려면 <b>공유 → 홈 화면에 추가</b> 후 아이콘으로 실행'; document.body.appendChild(t); })();
+const STANDALONE = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (MOBILE && !STANDALONE) {
+  // 안드로이드 등: 첫 터치 때 전체화면(주소창 숨김). 아이폰 사파리는 웹에서 불가 → 안내
+  const goFull = () => { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); };
+  if (!IOS) addEventListener('touchend', goFull, { passive: true });
+  const t = document.createElement('div'); t.id = 'homeTip'; t.innerHTML = IOS ? '💡 주소창 없애기: <b>가가 → 툴바 가리기</b> · 앱처럼: <b>공유 → 홈 화면에 추가</b>' : '💡 화면을 한 번 터치하면 전체 화면'; document.body.appendChild(t);
+  if (IOS && !localStorage.getItem('ygIosTip')) {
+    const g = document.createElement('div'); g.id = 'iosGuide';
+    g.innerHTML = `<div><b>📱 꽉 찬 화면으로 하기</b><ol><li>주소창 왼쪽 <b>가가</b> → <b>툴바 가리기</b><br><small>바로 주소창이 사라져요</small></li><li>또는 <b>공유 ⬆️</b> → <b>홈 화면에 추가</b><br><small>아이콘으로 열면 앱처럼 꽉 차요</small></li></ol><button>알겠어요</button></div>`;
+    document.body.appendChild(g); g.querySelector('button').onclick = () => { g.remove(); localStorage.setItem('ygIosTip', 1); };
+  }
+}
 const mk = t => (MOBILE ? String(t).replace(/\(Space\)/g, '(🖐)').replace(/Space ?/g, '🖐 ') : t);
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;

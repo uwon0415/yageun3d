@@ -214,3 +214,7 @@ body.mobile #obj{max-width:calc(100vw - 2 * (min(48px,13vh) * 2 + 110px));font-s
 @media (max-height:420px){#setRows{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#menu.title #mSet button.g{display:inline-block;margin-right:16px}}
 @media (max-height:340px){#menu .logo i{display:none}#menu .logo b{font-size:30px}#menu .logo em{font-size:12px;margin-bottom:2px}#menu.title #mDiff button.d{font-size:16px;padding:2px 0 2px 26px;margin:1px 0}#menu.title #mDiff h2,#menu.title #mSet h2{font-size:16px;margin:2px 0}}
 body.mobile #toast:not(:empty){bottom:auto}
+#iosGuide{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center}
+#iosGuide>div{background:#16181d;border:1px solid #444;border-radius:14px;padding:14px 22px;color:#eee;font:15px 'Malgun Gothic';max-width:88vw;max-height:92vh;overflow:auto;word-break:keep-all}
+#iosGuide b{color:#ffd966}#iosGuide>div>b{font-size:18px;color:#fff}#iosGuide ol{margin:8px 0;padding-left:20px;line-height:1.5}#iosGuide small{color:#99a}
+#iosGuide button{display:block;margin:6px auto 0;font:800 16px 'Malgun Gothic';padding:8px 28px;border:0;border-radius:10px;background:#1f8a4c;color:#fff}
