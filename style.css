@@ -1,0 +1,109 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#eee;user-select:none}
+canvas{display:block}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.75) 100%)}
+#red{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(120,0,0,0) 35%,rgba(170,0,0,.85) 100%);transition:opacity .15s}
+#slit{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse 60% 38% at 50% 50%,rgba(0,0,0,0) 35%,rgba(0,0,0,.92) 100%)}
+#slit.on{display:block}
+#noise{position:fixed;inset:-50%;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");animation:nz .25s steps(3) infinite}
+@keyframes nz{0%{transform:translate(0,0)}33%{transform:translate(-3%,2%)}66%{transform:translate(2%,-3%)}}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud.on{display:block}
+#stat{position:fixed;top:16px;left:18px;font:800 20px 'Malgun Gothic';text-shadow:0 2px 4px #000;line-height:1.5}
+#items{position:fixed;bottom:18px;right:18px;display:flex;gap:10px}
+#items div{background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 10px;font:800 16px 'Malgun Gothic'}
+#items div.off{opacity:.35}
+#stam{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);width:240px;height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden}
+#stam i{display:block;height:100%;width:100%;background:#7bd389}
+#stam.ex i{background:#e06c4f}
+#timer{position:fixed;top:16px;right:18px;font:800 22px 'Malgun Gothic';text-shadow:0 2px 4px #000}
+#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-55%);font-size:28px;color:rgba(255,255,255,.7);pointer-events:none;display:none}
+#prompt{position:fixed;left:50%;top:58%;transform:translateX(-50%);font:800 20px 'Malgun Gothic';background:rgba(0,0,0,.6);padding:6px 14px;border-radius:8px;display:none;pointer-events:none}
+#toast{position:fixed;left:50%;top:31%;transform:translateX(-50%);font:900 26px 'Malgun Gothic';text-shadow:0 2px 6px #000;pointer-events:none;text-align:center;white-space:pre-line}
+#big{position:fixed;left:50%;top:12%;transform:translateX(-50%);font:900 64px 'Malgun Gothic';color:#ff1f1f;-webkit-text-stroke:2px #fff;pointer-events:none;white-space:nowrap}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);z-index:10}
+.hide{display:none!important}
+.menubox{background:#121318;border:2px solid #3a3d48;border-radius:18px;padding:34px 44px;max-width:680px;box-shadow:0 0 60px rgba(160,0,0,.35)}
+.menubox h1{margin:0 0 6px;font-size:40px}.menubox h1 span{color:#ff3b3b}
+.menubox .sub{color:#aaa;margin:0 0 18px;font-size:18px}
+.menubox ul{padding-left:20px;line-height:1.8;font-size:17px;color:#ddd}
+.menubox button{margin-top:16px;width:100%;padding:16px;font:900 22px 'Malgun Gothic';color:#fff;background:#b3121b;border:0;border-radius:12px;cursor:pointer}
+.menubox button:hover{background:#d81e28}
+.menubox .tip{color:#777;font-size:14px;margin:10px 0 0;text-align:center}
+.paper{background:#fff59a;color:#222;padding:30px 50px;border-radius:4px;transform:rotate(-3deg);text-align:center;box-shadow:0 10px 30px #000}
+.paper h1{font-size:64px;letter-spacing:12px;margin:10px 0}
+.padbox{background:#1d2026;border:3px solid #555;border-radius:14px;padding:26px 40px;text-align:center}
+#padv{font:900 60px Consolas,monospace;letter-spacing:16px;margin:14px 0;color:#7bd389}
+.pickbox{text-align:center}
+.pickbox h2{font-size:34px;color:#fff;text-shadow:0 2px 8px #000}
+#pickbtns{display:flex;gap:40px;justify-content:center;margin-top:30vh}
+#pickbtns button{width:150px;height:70px;font:900 30px 'Malgun Gothic';border-radius:12px;border:3px solid #ffd966;background:rgba(40,30,20,.85);color:#ffd966;cursor:pointer}
+#pickbtns button.on{background:#ffd966;color:#222}
+#pickt{font:900 40px 'Malgun Gothic';margin-top:20px;color:#ff6b6b}
+#pick.ov{background:transparent;align-items:flex-start;padding-top:6vh}
+#scare{position:fixed;inset:0;width:100%;height:100%;z-index:20}
+#mini{position:fixed;left:16px;bottom:16px;border:2px solid rgba(255,255,255,.3);border-radius:8px;image-rendering:pixelated;display:none;z-index:3}
+#obj{position:fixed;top:56px;left:50%;transform:translateX(-50%);font:800 19px 'Malgun Gothic';background:rgba(0,0,0,.55);padding:7px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.2);display:none;pointer-events:none;white-space:nowrap}
+#arrow{position:fixed;top:100px;left:50%;transform:translateX(-50%);text-align:center;display:none;pointer-events:none}
+#arrow b{display:block;font-size:46px;color:#ffd966;text-shadow:0 0 10px #000;transition:transform .1s}
+#arrow span{font:800 16px 'Malgun Gothic';text-shadow:0 2px 4px #000}
+.hide{display:none!important}
+.mb h2{margin:6px 0 8px;font-size:26px}
+.menubox button.g{background:#2a2c35}.menubox button.g:hover{background:#3a3d4a}
+.menubox button.d{display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin-top:10px;padding:12px 18px}
+.menubox button.d small{font:600 14px 'Malgun Gothic';opacity:.8;margin-top:3px}
+.menubox button.e{background:#2f7a43}.menubox button.n{background:#2d5fa0}.menubox button.h{background:#b3121b}.menubox button.v{background:#5a0a2e}
+.menubox button.cur{outline:3px solid #ffd966}
+.menubox .keys{font-size:15px;color:#aaa;margin:18px 0 0}
+#setRows label{display:grid;grid-template-columns:130px 1fr 70px;align-items:center;gap:12px;font:700 17px 'Malgun Gothic';margin:12px 0}
+#setRows input[type=range]{width:100%;accent-color:#d81e28}
+#setRows input[type=checkbox]{width:22px;height:22px;accent-color:#d81e28}
+#setRows span{color:#ffd966;text-align:right}
+/* 메인 화면: 왼쪽 어두운 띠 + 큰 글씨 메뉴, 뒤로 3D 밤 건물 */
+#menu.title{background:transparent;justify-content:flex-start;align-items:stretch}
+#menu.title .menubox.side{max-width:none;width:min(560px,46vw);border:0;border-radius:0;box-shadow:none;padding:9vh 4vw 6vh 5vw;display:flex;flex-direction:column;
+  background:linear-gradient(90deg,rgba(3,4,7,.96) 0,rgba(3,4,7,.9) 62%,rgba(3,4,7,0) 100%)}
+#menu .logo{display:flex;flex-direction:column;margin-bottom:4px}
+#menu .logo b{font:900 clamp(56px,7vw,96px)/1 'Batang','Nanum Myeongjo',serif;letter-spacing:4px;color:#e9e2d6;text-shadow:0 0 18px rgba(200,20,20,.55),3px 3px 0 #5a0a0a}
+#menu .logo i{font:italic 600 18px Georgia,serif;color:#a33;letter-spacing:3px;margin-top:8px}
+#menu.title .sub{margin:14px 0 4vh;color:#8a8f99}
+#menu.title .mb{flex:1;display:flex;flex-direction:column}
+#menu.title .mb:not(.hide){display:flex}
+#menu.title .menubox button{width:auto;text-align:left;background:none;border-radius:0;padding:10px 0 10px 34px;margin:4px 0;font:800 clamp(28px,3vw,38px) 'Malgun Gothic';color:#c9c4bb;position:relative;transition:color .15s,padding .15s}
+#menu.title .menubox button::before{content:'▶';position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:.6em;color:#d81e28;opacity:0;transition:opacity .15s}
+#menu.title .menubox button:hover{color:#fff;padding-left:42px;background:none}
+#menu.title .menubox button:hover::before{opacity:1}
+#menu.title .menubox button.q{margin-top:auto;font-size:clamp(22px,2.2vw,28px);color:#8a8f99}
+#menu.title .menubox button.g{font-size:clamp(22px,2.2vw,28px);color:#8a8f99}
+#menu.title .menubox button.d{flex-direction:column;align-items:flex-start;display:flex}
+#menu.title .menubox button.d small{font:600 15px 'Malgun Gothic';color:#8a8f99;margin-top:2px}
+#menu.title button.e{color:#7bd389}#menu.title button.n{color:#7fb0ff}#menu.title button.h{color:#ff6b6b}#menu.title button.v{color:#ff3b8a}
+#menu.title button.cur::after{content:' ●';font-size:.5em;color:#ffd966;vertical-align:middle}
+#menu.title button.cur{outline:0}
+#menu.title h2{font:900 34px 'Malgun Gothic';color:#e9e2d6;margin:0 0 10px}
+#menu.title .keys{margin-top:22px;font-size:14px;color:#6c717b;padding-left:18px}
+#menu.title .tip{text-align:left;color:#555}
+#menu.title.paused{background:rgba(0,0,0,.45)}
+#mDiff.mb{gap:0}
+#menu.title #mDiff button.d{font-size:clamp(24px,2.4vw,30px);padding:6px 0 6px 34px;margin:3px 0}
+#menu.title #mDiff button.d:hover{padding-left:42px}
+#menu.title button.cur::after{content:none}
+#menu.title button.cur{box-shadow:inset 4px 0 0 #ffd966}
+#menu.title #mDiff h2{margin-bottom:4px}
+/* 가독성: 글 뒤에 어두운 판, 크게 */
+#toast:not(:empty){background:rgba(0,0,0,.62);padding:12px 22px;border-radius:12px;font-size:28px;line-height:1.45;border:1px solid rgba(255,255,255,.12)}
+#obj{font-size:22px;padding:9px 20px;background:rgba(0,0,0,.7)}
+#prompt{font-size:22px!important}
+#stat{font-size:20px;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px}
+/* ── 가독성 정리: 위치 겹침 없이 구역 나누기 ──
+   위 가운데: 지금 할 일(obj) → 화살표 / 화면 20%: 큰 외침 / 가운데 아래: E 안내 / 아래 가운데: 알림(toast) */
+#obj{top:16px;max-width:min(860px,70vw);white-space:normal;word-break:keep-all;text-align:center;line-height:1.35}
+#arrow{top:74px}
+#big{top:20%;text-align:center;line-height:1.15}
+#big div{white-space:normal;word-break:keep-all;max-width:min(900px,80vw);margin:10px auto 0;font-size:24px;line-height:1.4;background:rgba(0,0,0,.6);padding:8px 18px;border-radius:10px}
+#toast{top:auto;bottom:110px;max-width:min(820px,76vw);word-break:keep-all;white-space:pre-line}
+#toast:not(:empty){font-size:24px}
+#prompt{top:60%}
+#stat{top:16px}
+#toast{max-width:94vw;white-space:pre}
+#toast:not(:empty){font-size:23px}

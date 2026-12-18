@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공포의 야근 탈출 3D</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<div id="vig"></div>
+<div id="red"></div>
+<div id="slit"></div>
+<div id="noise"></div>
+<div id="hud">
+  <div id="stat"></div>
+  <div id="items"></div>
+  <div id="stam"><i></i></div>
+  <div id="timer"></div>
+</div>
+<div id="cross">·</div>
+<div id="prompt"></div>
+<div id="toast"></div>
+<div id="big"></div>
+<div id="note" class="ov hide"><div class="paper"><b>📝 포스트잇</b><p>엘리베이터 비밀번호</p><h1 id="noteCode">0000</h1><small>클릭하거나 Space 로 닫기</small></div></div>
+<div id="pad" class="ov hide"><div class="padbox"><b>🔢 비밀번호 4자리</b><div id="padv">____</div><small>숫자키 → Enter · Esc 닫기</small></div></div>
+<div id="pick" class="ov hide"><div class="pickbox"><h2>대표님이 온다! 어느 캐비닛에 숨을까?</h2><div id="pickbtns"><button data-i="0">1</button><button data-i="1">2</button><button data-i="2">3</button></div><div id="pickt"></div></div></div>
+<canvas id="scare" class="hide"></canvas>
+<div id="menu" class="ov title">
+  <div class="menubox side">
+    <div class="logo"><b>야근탈출</b><i>3D · a night shift escape</i></div>
+    <p class="sub">밤 11시 47분. 대표님이 아직 안 가셨다.</p>
+    <div id="mMain" class="mb">
+      <button id="startBtn" class="t">게임 시작</button>
+      <button id="setBtn" class="t">설정</button>
+      <button id="quitBtn" class="t q">게임 종료</button>
+      <ul class="keys"><li><b>WASD</b> 이동 · <b>마우스</b> 시점 · <b>Shift</b> 달리기</li><li><b>Space</b> 서랍·캐비닛·문 · <b>F</b> 손전등 · <b>Q</b> 섬광탄 · <b>E</b> 조명탄 · <b>R</b> 미끼 · <b>Esc</b> 일시정지</li></ul>
+      <p class="tip">헤드폰 권장 — 발소리 방향이 들려요</p>
+    </div>
+    <div id="mDiff" class="mb hide">
+      <h2>난이도</h2>
+      <button data-d="easy" class="d e">쉬움<small>대표님 느림 · 목숨 5 · 아이템 많음 · 엘베 옆 캐비닛 4개</small></button>
+      <button data-d="normal" class="d n">보통<small>기본 · 목숨 3</small></button>
+      <button data-d="hard" class="d h">어려움<small>👔👔 대표님 두 명 · 더 빠르고 눈치 빠름</small></button>
+      <button data-d="vhard" class="d v">매우 어려움<small>👔👔 대표님 두 명 · 목숨 2 · 아이템 적음 · 마지막까지 두 명</small></button>
+      <button data-back="mMain" class="g">← 뒤로</button>
+    </div>
+    <div id="mGo" class="mb hide"><h2 id="goT"></h2><button id="goBtn">▶ 출근(?) 시작</button><button data-back="mDiff" class="g">난이도 다시 고르기</button></div>
+    <div id="mSet" class="mb hide"><h2>설정</h2><div id="setRows"></div><button id="setReset" class="g">기본값으로</button><button data-back="set" class="g">← 뒤로</button></div>
+    <div id="mQuit" class="mb hide"><h2>퇴근 완료! 👋</h2><p class="sub">이 창(탭)을 닫으면 끝나요.</p><button data-back="mMain" class="g">메인 메뉴로</button></div>
+    <div id="mPause" class="mb hide"><h2>⏸ 일시정지</h2><button id="resumeBtn">▶ 계속하기</button><button id="pSetBtn" class="g">⚙️ 설정</button><button id="toMainBtn" class="g">🏠 메인 메뉴 (진행 사라짐)</button></div>
+  </div>
+</div>
+<div id="end" class="ov hide"><div class="menubox"><h1 id="endT"></h1><p id="endS"></p><button id="againBtn">다시 하기 (R)</button></div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
