@@ -1100,11 +1100,14 @@ function lightTick(dt) {
   if (G.dark > 0) { if (!G.fin) G.dark -= dt; if (G.dark <= 0) { G.darkNext = G.t + rr(35, 55); toast('💡 불이 들어왔다', '#ccc', 1200); } }
   else if (G.t > G.darkNext) { G.dark = rr(7, 10); S.thud(0.3); toast('⚡ 정전!', '#ff9a3d', 1400); }
   const flick = G.dark > 0 ? 0 : (Math.random() < 0.01 ? 0.3 : 1);
-  hemi.intensity = G.lit > 0 ? 1.3 : G.dark > 0 ? 0.04 : 0.12 * flick;   // 손전등 밖은 어둑하게
+  // 손전등 끄면 눈이 어둠에 적응 → 형체는 희미하게 보임. 정전이면 거의 깜깜(그래도 윤곽은)
+  G.eye = clamp((G.eye || 0) + (G.p.flash ? -dt * 2 : dt / 1.5), 0, 1);
+  const base = G.dark > 0 ? lerp(0.03, 0.09, G.eye) : lerp(0.12, 0.34, G.eye) * flick;
+  hemi.intensity = G.lit > 0 ? 1.3 : base;
   const pv = G.dark > 0 ? 0.05 : flick; G.panels.color.setRGB(0.42 * pv, 0.43 * pv, 0.44 * pv);
   for (const f of G.flick) { const on = G.dark > 0 ? 0.03 : (Math.sin(G.t * f.sp + f.ph) + Math.sin(G.t * f.sp * 2.7 + f.ph * 3)) > 0.4 ? 1 : 0.08; f.mat.color.setRGB(0.5 * on, 0.51 * on, 0.52 * on);
     if (on < 0.5 && Math.random() < 0.02 && Math.hypot(f.x - G.p.x, f.z - G.p.z) < 6) tone(120, 0.05, 'sawtooth', 0.012, null, panOf(f.x, f.z)); }
-  scene.fog.density = G.lit > 0 ? 0.035 : 0.06;
+  scene.fog.density = G.lit > 0 ? 0.035 : G.dark > 0 ? 0.07 : lerp(0.06, 0.045, G.eye);
   flash.intensity = G.p.flash ? 40 * (0.96 + Math.random() * 0.04) : 0;
 }
 
