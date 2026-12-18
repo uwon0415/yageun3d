@@ -48,7 +48,7 @@ if (MOBILE && !STANDALONE) {
     document.body.appendChild(g); g.querySelector('button').onclick = () => { g.remove(); localStorage.setItem('ygIosTip', 1); };
   }
 }
-const mk = t => (MOBILE ? String(t).replace(/\(Space\)/g, '(🖐)').replace(/Space ?/g, '🖐 ') : t);
+const mk = t => (MOBILE ? String(t).replace(/\(Space\)/g, '(화면 톡)').replace(/Space ?/g, '👆 톡 · ') : t);
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 document.body.prepend(renderer.domElement);
@@ -475,7 +475,7 @@ function buildIntro() {
     g2.fillStyle = '#1d2a22'; g2.fillRect(0, 0, w, h);
     g2.fillStyle = '#ffe9a8'; g2.font = '900 36px "Malgun Gothic"'; g2.fillText('🎮 조작법', 24, 54);
     g2.font = '800 25px "Malgun Gothic"'; g2.fillStyle = '#ffffff';
-    (MOBILE ? [['◯ 왼쪽', '끌어서 이동'], ['오른쪽', '밀어서 둘러보기'], ['🏃', '누르는 동안 달리기'], ['🖐', '서랍·캐비닛·문'], ['🔦', '손전등'], ['💥', '섬광탄 (기절)'], ['🧭', '내비 (열쇠 방향)'], ['📱', '미끼폰 (유인)']] : [['WASD', '이동'], ['Shift', '달리기 (발소리 큼)'], ['Space', '서랍·캐비닛·문'], ['F', '손전등 켜고 끄기'], ['Q', '💥 섬광탄 (기절)'], ['E', '🧭 내비 (열쇠 방향)'], ['R', '📱 미끼폰 (유인)'], ['Esc', '일시정지']]).forEach(([k, t], n) => {
+    (MOBILE ? [['◯ 왼쪽', '끌어서 이동'], ['오른쪽', '밀어서 둘러보기'], ['🏃', '누르는 동안 달리기'], ['톡/🖐', '서랍·캐비닛·문'], ['🔦', '손전등'], ['💥', '섬광탄 (기절)'], ['🧭', '내비 (열쇠 방향)'], ['📱', '미끼폰 (유인)']] : [['WASD', '이동'], ['Shift', '달리기 (발소리 큼)'], ['Space', '서랍·캐비닛·문'], ['F', '손전등 켜고 끄기'], ['Q', '💥 섬광탄 (기절)'], ['E', '🧭 내비 (열쇠 방향)'], ['R', '📱 미끼폰 (유인)'], ['Esc', '일시정지']]).forEach(([k, t], n) => {
       g2.fillStyle = '#ffd966'; g2.fillText(k, 28, 98 + n * 38); g2.fillStyle = '#fff'; g2.fillText(t, 140, 98 + n * 38); });
     g2.fillStyle = '#7bd389'; g2.fillRect(28, 392, 120, 10); g2.fillStyle = '#cfe9d6'; g2.font = '800 20px "Malgun Gothic"';
     g2.fillText('초록 막대 = 체력, 쭉 4초 달림', 160, 404); g2.fillText('다 쓰면 잠깐 못 뜀 · 열쇠 찾을수록 대표님 빨라짐', 28, 438);
@@ -1047,19 +1047,23 @@ if (MOBILE) {
     <div id="tItems"><button id="tFb">💥<b></b></button><button id="tFl">🧭<b></b></button><button id="tDc">📱<b></b></button></div>
     <button id="tFlash">🔦</button><button id="tPause">⏸</button>`;
   document.body.appendChild(tc);
-  const joy = $('joy'), knob = joy.firstChild; let jid = null, jc = null, lid = null, lx = 0, ly = 0;
+  const joy = $('joy'), knob = joy.firstChild; let jid = null, jc = null, lid = null, lx = 0, ly = 0; const tapS = {};
   const playing = () => (G.phase === 'play' || G.phase === 'chase') && !G.paused && G.pad == null;
   addEventListener('touchstart', e => { if (!playing()) return; for (const t of e.changedTouches) {
     if (t.target.closest && t.target.closest('button')) continue;
     if (t.clientX < innerWidth * 0.42 && jid == null) { jid = t.identifier; jc = [t.clientX, t.clientY]; joy.style.left = t.clientX - 60 + 'px'; joy.style.top = t.clientY - 60 + 'px'; joy.classList.add('on'); G.joy = { x: 0, y: 0 }; }
-    else if (lid == null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; } } }, { passive: true });
+    else if (lid == null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; }
+    tapS[t.identifier] = { x: t.clientX, y: t.clientY, t: performance.now() }; } }, { passive: true });
   addEventListener('touchmove', e => { for (const t of e.changedTouches) {
     if (t.identifier === jid) { let dx = t.clientX - jc[0], dy = t.clientY - jc[1]; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; G.joy = { x: dx / m, y: dy / m }; }
     else if (t.identifier === lid && playing()) { const k = 0.0042 * SET.sens, mx = t.clientX - lx, my = t.clientY - ly; lx = t.clientX; ly = t.clientY; const p = G.p;
       if (p.hide >= 0) { p.peek = clamp((p.peek || 0) - mx * k, -0.45, 0.45); p.peekP = clamp((p.peekP || 0) - my * k, -0.12, 0.1); }
       else { p.yaw -= mx * k; p.pitch = clamp(p.pitch - my * k, -1.2, 1.2); } } }
     if (playing()) e.preventDefault(); }, { passive: false });
-  const tEnd = e => { for (const t of e.changedTouches) { if (t.identifier === jid) { jid = null; G.joy = null; knob.style.transform = ''; joy.classList.remove('on'); } if (t.identifier === lid) lid = null; } };
+  const tEnd = e => { for (const t of e.changedTouches) {
+    const s0 = tapS[t.identifier]; delete tapS[t.identifier];
+    if (s0 && e.type === 'touchend' && playing() && G.phase === 'play' && performance.now() - s0.t < 350 && Math.hypot(t.clientX - s0.x, t.clientY - s0.y) < 14) interact();   // 화면 톡 = 🖐
+    if (t.identifier === jid) { jid = null; G.joy = null; knob.style.transform = ''; joy.classList.remove('on'); } if (t.identifier === lid) lid = null; } };
   addEventListener('touchend', tEnd); addEventListener('touchcancel', tEnd);
   const tap = (id, fn) => $(id).addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (!G.paused) fn(); }, { passive: false });
   tap('tAct', () => { if (G.phase === 'play') interact(); });
