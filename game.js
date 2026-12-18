@@ -35,6 +35,7 @@ const LINES = ['어디가노!', '퇴근은 무슨!', '일 다 했나?', '보고�
 // ───────── 렌더러·장면
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const MOBILE = Q.has('mobile') || (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches); if (MOBILE) document.body.classList.add('mobile');
+if (MOBILE && !(matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone)) (() => { const t = document.createElement('div'); t.id = 'homeTip'; t.innerHTML = '💡 꽉 찬 화면으로 하려면 <b>공유 → 홈 화면에 추가</b> 후 아이콘으로 실행'; document.body.appendChild(t); })();
 const mk = t => (MOBILE ? String(t).replace(/\(Space\)/g, '(🖐)').replace(/Space ?/g, '🖐 ') : t);
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;

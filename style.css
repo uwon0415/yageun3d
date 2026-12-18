@@ -188,3 +188,29 @@ body.mobile #toast:not(:empty){font-size:14px;line-height:1.35;padding:5px 10px}
 body.mobile #prompt{bottom:22px!important;font-size:16px!important}
 body.mobile #stam{bottom:4px}
 @media (max-height:420px){#menu.title #mDiff button.d small{display:none}#menu.title #mDiff button.d{font-size:18px;padding:4px 0 4px 26px}#menu.title #mDiff h2{font-size:18px}}
+/* 휴대폰: 보이는 높이(dvh)·노치 여백까지 */
+html,body{height:100%;overflow:hidden;background:#000}
+@supports (height:100dvh){#menu.title .menubox.side{max-height:100dvh}.ov{height:100dvh}}
+body.mobile #menu.title .menubox.side{padding-left:max(5vw,env(safe-area-inset-left));padding-top:max(3vh,env(safe-area-inset-top))}
+body.mobile #stat,body.mobile #mini{margin-left:env(safe-area-inset-left)}
+body.mobile #tAct,body.mobile #tPause,body.mobile #tItems{margin-right:env(safe-area-inset-right)}
+body.mobile #joy{margin-left:env(safe-area-inset-left)}
+#homeTip{position:fixed;right:10px;bottom:8px;z-index:11;font:600 12px 'Malgun Gothic';color:#aab;background:rgba(0,0,0,.6);padding:5px 10px;border-radius:8px;white-space:nowrap;pointer-events:none}
+body:not(:has(#menu:not(.hide))) #homeTip{display:none}
+/* 버튼 크기를 화면 높이에 맞춤(폰 비율마다 안 겹치게) */
+body.mobile #tAct{width:min(86px,25vh)!important;height:min(86px,25vh)!important;font-size:min(38px,11vh)!important;bottom:max(14px,5vh);right:max(16px,3vw)}
+body.mobile #tRun{width:min(64px,18vh)!important;height:min(64px,18vh)!important;font-size:min(26px,8vh)!important;bottom:max(8px,3vh);right:calc(max(16px,3vw) + min(86px,25vh) + 12px)}
+body.mobile #tItems{bottom:calc(max(14px,5vh) + min(86px,25vh) + 10px);right:max(16px,3vw);gap:6px}
+body.mobile #tItems button{width:min(54px,14vh)!important;height:min(54px,14vh)!important;font-size:min(22px,6.5vh)!important}
+body.mobile #tPause{top:max(8px,3vh)!important;right:max(16px,3vw)!important;width:min(48px,13vh)!important;height:min(48px,13vh)!important;font-size:min(20px,6vh)!important}
+body.mobile #tFlash{top:max(8px,3vh)!important;right:calc(max(16px,3vw) + min(48px,13vh) + 10px)!important;width:min(52px,13vh)!important;height:min(52px,13vh)!important;font-size:min(22px,6vh)!important}
+body.mobile #timer{right:calc(max(16px,3vw) + min(48px,13vh)*2 + 30px)}
+body.mobile #joy{width:min(120px,34vh);height:min(120px,34vh);left:max(24px,4vw);bottom:max(14px,5vh)}
+body.mobile #joy i{left:calc(50% - min(25px,7vh));top:calc(50% - min(25px,7vh));width:min(50px,14vh);height:min(50px,14vh)}
+body.mobile #toast{top:max(64px,22vh);min-width:0;max-width:calc(100vw - 2 * (min(54px,14vh) * 3 + 60px))}
+body.mobile #arrow{top:48px;transform:translateX(-50%) scale(.75);transform-origin:top center}
+body.mobile #toast{top:max(112px,26vh)}
+body.mobile #obj{max-width:calc(100vw - 2 * (min(48px,13vh) * 2 + 110px));font-size:13px;padding:4px 10px}
+@media (max-height:420px){#setRows{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#menu.title #mSet button.g{display:inline-block;margin-right:16px}}
+@media (max-height:340px){#menu .logo i{display:none}#menu .logo b{font-size:30px}#menu .logo em{font-size:12px;margin-bottom:2px}#menu.title #mDiff button.d{font-size:16px;padding:2px 0 2px 26px;margin:1px 0}#menu.title #mDiff h2,#menu.title #mSet h2{font-size:16px;margin:2px 0}}
+body.mobile #toast:not(:empty){bottom:auto}
