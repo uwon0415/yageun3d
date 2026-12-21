@@ -242,3 +242,24 @@ body.mobile #stat,body.mobile #mini{margin-left:0!important;left:var(--L)!import
 #menu.title .menubox.side{width:clamp(340px,46vw,660px);container-type:inline-size}
 body.small #menu.title .menubox.side{width:100%}
 #menu .logo b{font-size:min(clamp(28px,min(6vw,10vh),84px),15cqi)!important;padding-right:6px}
+/* 12/21 시작 스토리 컷씬: 위아래 검은 띠 + 자막 + 건너뛰기 */
+#story{position:fixed;inset:0;z-index:40;pointer-events:none;transition:opacity .5s}
+#story.off{opacity:0}
+#story .bar{position:absolute;left:0;right:0;height:11vh;background:#000}
+#story .bar.t{top:0}#story .bar.b{bottom:0}
+#story .sub{position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);width:min(92vw,1100px);text-align:center;color:#f2eee6;font:800 clamp(17px,2.3vw,30px)/1.5 'Malgun Gothic';white-space:pre-line;word-break:keep-all;text-shadow:0 2px 8px #000,0 0 3px #000;opacity:0;transition:opacity .35s}
+#story .sub.on{opacity:1}
+#story .ttl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000;opacity:0;transition:opacity .6s}
+#story .ttl.on{opacity:1}
+#story .ttl em{font:900 clamp(16px,2.4vw,28px) 'Batang','Nanum Myeongjo',serif;font-style:normal;color:#c0392b;letter-spacing:6px}
+#story .ttl b{font:900 clamp(34px,7vw,90px)/1.1 'Batang','Nanum Myeongjo',serif;color:#e9e2d6;letter-spacing:4px;white-space:nowrap;text-shadow:0 0 18px rgba(200,20,20,.55),3px 3px 0 #5a0a0a}
+#skipBtn{position:absolute;right:max(3vw,env(safe-area-inset-right));top:calc(11vh + 12px);pointer-events:auto;background:rgba(0,0,0,.55);color:#ddd;border:1px solid #666;border-radius:8px;padding:8px 16px;font:800 clamp(13px,1.4vw,17px) 'Malgun Gothic';cursor:pointer;white-space:nowrap}
+#skipBtn small{color:#888;font-weight:600;margin-left:4px}
+#skipBtn:hover{background:rgba(40,40,40,.8);color:#fff}
+body.mobile #skipBtn small{display:none}
+/* 12/21 캐비닛 안 시야: 눈높이에 넓은 틈(얇은 살 몇 개) — 예전엔 아래쪽 좁은 틈만 보였음 */
+#slit{background:
+  linear-gradient(to bottom,rgba(4,5,7,.97) 0,rgba(4,5,7,.97) 14%,rgba(4,5,7,0) 21%,rgba(4,5,7,0) 79%,rgba(4,5,7,.97) 86%),
+  repeating-linear-gradient(to bottom,rgba(10,11,13,.9) 0 1.6vh,rgba(0,0,0,0) 1.6vh 13vh),
+  linear-gradient(to right,rgba(4,5,7,.9) 0,rgba(4,5,7,0) 13%,rgba(4,5,7,0) 87%,rgba(4,5,7,.9) 100%)}
+@media (max-height:520px){#story .bar{height:8vh}#story .sub{font-size:clamp(12px,3.6vh,16px);bottom:9vh;line-height:1.4}#skipBtn{top:calc(8vh + 6px);padding:5px 12px}}
