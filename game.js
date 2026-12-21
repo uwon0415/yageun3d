@@ -5,7 +5,7 @@ import { makeBoss } from './boss.js';
 import { makeStaff, loadStaff } from './staff.js?v=12211700';
 import { loadModels, part, MODELS } from './models.js';
 import { makeMenuScene } from './menuScene.js?v=12211700';
-import { coopSession, setupLobby, connectGame, COLORS, cleanName } from './coop.js?v=12212100';
+import { coopSession, setupLobby, connectGame, COLORS, cleanName } from './coop.js?v=12212400';
 await loadModels();
 
 const $ = id => document.getElementById(id);

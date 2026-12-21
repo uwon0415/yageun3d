@@ -18,12 +18,28 @@ export function setupLobby({ $, panel, DIFFS, TEST, auto }) {
   const msg = (t, col = '#aaa') => { $('cpMsg').textContent = t; $('cpMsg').style.color = col; };
   const myName = () => { const n = cleanName(nameI.value) || '직원'; localStorage.setItem('ygName', n); return n; };
   const show = room => { $('cpJoin').classList.toggle('hide', room); $('cpRoom').classList.toggle('hide', !room); };
+  // 픽셀톡 창에서 열렸을 때: 이름 = 픽셀톡 이름, 같은 픽셀톡 방 사람이 연 협동 방 목록, 내가 연 방은 알림
+  const PT = window.ptY3 || null;
+  const ptRoom = stt => { if (PT && st.host) try { PT.room({ st: stt, code: st.code, n: st.players.length, diff: (DIFFS[st.d] || {}).name || '' }); } catch {} };
+  if (PT) {
+    if (!localStorage.getItem('ygName')) PT.hello().then(h => { if (h && h.name && !localStorage.getItem('ygName')) nameI.value = cleanName(h.name) || nameI.value; }).catch(() => {});
+    const box = document.createElement('div'); box.id = 'cpPt'; $('cpJoin').insertBefore(box, $('cpCreate'));
+    const draw = rooms => {
+      box.innerHTML = rooms.length ? '<div class="pth">💬 픽셀톡 동료가 연 방</div>' + rooms.map(r => `<button class="ptr" data-c="${esc(r.code)}">🔦 ${esc(r.name)}님 방 <small>${r.n}/4${r.diff ? ' · ' + esc(r.diff) : ''}</small><b>참가</b></button>`).join('') : '<div class="pth em">픽셀톡 동료가 연 방이 아직 없어요 · 방을 만들면 같은 방 사람들에게 알림이 가요</div>';
+      box.querySelectorAll('.ptr').forEach(b => (b.onclick = () => { st.tries = 0; join(b.dataset.c); }));
+    };
+    setInterval(() => { if ($('mCoop').classList.contains('hide') || $('cpJoin').classList.contains('hide')) return; PT.rooms().then(draw).catch(() => {}); }, 1500);
+    PT.rooms().then(draw).catch(() => {});
+    setInterval(() => { if (st.host && st.peer && !st.started) ptRoom('open'); }, 15000);   // 방 열려 있음을 15초마다 다시 알림(픽셀톡은 45초 지나면 목록에서 뺌)
+    addEventListener('beforeunload', () => { if (!st.started) ptRoom('closed'); });
+    PT.onJoin(code => { if (!$('menu') || $('menu').classList.contains('hide') || st.started || !$('cpRoom').classList.contains('hide')) return; panel('mCoop'); st.tries = 0; join(String(code)); });
+  }
   function render() {
     $('cpCodeV').textContent = st.code;
     $('cpList').innerHTML = st.players.map(p => `<li><i style="background:${COLORS[p.slot]}"></i>${esc(p.name)}${p.slot === 0 ? ' <small>방장</small>' : ''}${p.slot === st.slot ? ' <small>(나)</small>' : ''}</li>`).join('') + `<li class="em">${st.players.length}/4명</li>`;
     $('cpDiff').innerHTML = Object.entries(DIFFS).map(([k, v]) => `<button data-cd="${k}" class="cpd${k === st.d ? ' on' : ''}"${st.host ? '' : ' disabled'}>${v.name}</button>`).join('');
     if (st.host) $('cpDiff').querySelectorAll('button').forEach(b => (b.onclick = () => { st.d = b.dataset.cd; localStorage.setItem('ygDiff', st.d); bcast({ t: 'lobby', players: st.players, d: st.d }); render(); }));
-    $('cpStart').classList.toggle('hide', !st.host);
+    $('cpStart').classList.toggle('hide', !st.host); ptRoom('open');
     if (!st.host) msg('방장이 시작하기를 기다리는 중…', '#9fe0b0');
     else msg(st.players.length < 2 ? '친구에게 방 코드를 알려 주세요 (혼자서도 시작 가능)' : '모두 들어오면 ▶ 시작', '#9fe0b0');
   }
@@ -73,9 +89,11 @@ export function setupLobby({ $, panel, DIFFS, TEST, auto }) {
   nameI.onkeydown = e => e.stopPropagation();
   $('cpStart').onclick = () => {
     if (!st.host) return; const seed = (Math.random() * 1e9) | 0, gid = rid(5), m = { t: 'start', seed, d: st.d, gid, players: st.players };
-    bcast(m); saveSession({ code: st.code, host: true, slot: 0, name: myName(), players: st.players, seed, d: st.d, gid }); localStorage.setItem('ygDiff', st.d); msg('시작!', '#7bd389'); go(m);
+    ptRoom('closed'); bcast(m); saveSession({ code: st.code, host: true, slot: 0, name: myName(), players: st.players, seed, d: st.d, gid }); localStorage.setItem('ygDiff', st.d); msg('시작!', '#7bd389'); go(m);
   };
-  $('cpBack').onclick = () => { close(); show(false); panel('mMode'); };
+  $('cpBack').onclick = () => { ptRoom('closed'); close(); show(false); panel('mMode'); };
+  const ptj = new URLSearchParams(location.search).get('ptjoin');
+  if (!auto && ptj && /^\d{4}$/.test(ptj)) { panel('mCoop'); st.tries = 0; setTimeout(() => join(ptj), 300); }
   if (auto) {   // 다시 하기 → 같은 방 코드로 로비 복귀
     panel('mCoop'); st.tries = 0; if (auto.name) nameI.value = auto.name;
     if (auto.host) create(auto.code); else setTimeout(() => join(auto.code, auto.slot), 1200);
