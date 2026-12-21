@@ -1108,7 +1108,7 @@ function makeCar() {
   pl(1.8, 2.6, -1.0, 1.3, 0.9, 0, Math.PI / 2); pl(1.8, 2.6, 1.0, 1.3, 0.9, 0, -Math.PI / 2); pl(2.0, 2.6, 0, 1.3, 1.8, 0, Math.PI);
   const fl = pl(2.0, 1.8, 0, 0.006, 0.9, -Math.PI / 2, 0); fl.material = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.8, side: THREE.DoubleSide }); pl(2.0, 1.8, 0, 2.6, 0.9, Math.PI / 2, 0);
   const rail = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.05), mm); rail.position.set(0, 0.95, 1.74); c.add(rail);
-  const dm = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 0.75, roughness: 0.28 });
+  const dm = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 0.5, roughness: 0.6 });   // 덜 반짝(조명 번짐 방지)
   const dl = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.6, 0.05), dm), dr = dl.clone(); dl.position.set(-1.5, 1.3, 0.06); dr.position.set(1.5, 1.3, 0.06); c.add(dl, dr);
   const bp = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), new THREE.MeshBasicMaterial({ map: ctex(44, 100, (g2) => { g2.fillStyle = '#1a1a1a'; g2.fillRect(0, 0, 44, 100); ['1', 'B1', 'B2'].forEach((t, i) => { g2.fillStyle = i === 0 ? '#ffd23a' : '#777'; g2.beginPath(); g2.arc(22, 20 + i * 30, 10, 0, 7); g2.fill(); g2.fillStyle = '#000'; g2.font = '900 10px sans-serif'; g2.textAlign = 'center'; g2.fillText(t, 22, 24 + i * 30); }); }) }));
   bp.position.set(0.985, 1.25, 0.35); bp.rotation.y = -Math.PI / 2; c.add(bp);
@@ -1120,8 +1120,8 @@ function walkTo(b, B, tx, tz, sp, dt, anim = 'chase') { const dx = tx - b.x, dz 
   B.group.position.set(b.x - (B.group.parent === G.room ? RM.ox : 0), 0, b.z - (B.group.parent === G.room ? RM.oz : 0)); B.group.rotation.y = lerpAngle(B.group.rotation.y, b.yaw, Math.min(1, dt * 10)); return d; }
 function startFinale() {
   const L = G.bosses; G.b = L[0].b; G.boss = L[0].B; for (const o of L.slice(1)) o.B.group.visible = false;
-  G.phase = 'elev'; $('prompt').style.display = 'none'; obj.style.display = 'none'; arrow.style.display = 'none'; $('slit').classList.remove('on'); G.p.hide = -1;
-  const e = G.exit, m = G.exitMesh, th = Math.atan2(e.dx, e.dy), car = makeCar(); car.position.set(m.position.x, 0, m.position.z); car.rotation.y = th; G.world.add(car); m.visible = false; if (G.exitLight) { G.exitLight.color.set(0xe8ecf2); G.exitLight.intensity = 2.5; }
+  G.phase = 'elev'; $('big').textContent = ''; toast('', '#fff', 1); $('prompt').style.display = 'none'; obj.style.display = 'none'; arrow.style.display = 'none'; $('slit').classList.remove('on'); G.p.hide = -1;
+  const e = G.exit, m = G.exitMesh, th = Math.atan2(e.dx, e.dy), car = makeCar(); car.position.set(m.position.x, 0, m.position.z); car.rotation.y = th; G.world.add(car); m.visible = false; if (G.exitLight) { G.exitLight.color.set(0xe8ecf2); G.exitLight.intensity = 1.3; }
   G.fin = { stage: 'close', t0: G.t, car, th, fs: {}, bst: 'run' };
   // 대표님: 엘리베이터 앞 복도 저쪽에서 달려옴(되도록 일직선으로 보이는 곳)
   const dE = bfs(G.map, e.x, e.y); let st = null;
@@ -1129,14 +1129,17 @@ function startFinale() {
   if (!st) { let bd = 1e9; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (dE[y][x] > 0 && Math.abs(dE[y][x] - 5) < bd) { bd = Math.abs(dE[y][x] - 5); st = [x, y]; } }
   const b = G.b; Object.assign(b, { x: cc(st[0]), z: cc(st[1]), mode: 'cut', path: [], pause: 0, stun: 0, insp: null });
   G.boss.group.removeFromParent(); G.world.add(G.boss.group); G.boss.group.visible = true; G.boss.group.position.set(b.x, 0, b.z);
-  G.fin.path = pathTo(b, e.x, e.y); G.fin.sp = clamp((G.fin.path.length * CS + 1) / 2.7, 4.2, 7.5);
+  G.fin.path = pathTo(b, e.x, e.y); G.fin.sp = clamp((G.fin.path.length * CS + 1) / 2.0, 4.2, 8);
   S.ding();
 }
 function elevTick(dt) {
   const F = G.fin, t = G.t - F.t0, b = G.b, B = G.boss, car = F.car, e = G.exit, once = (k, fn) => { if (!F.fs[k]) { F.fs[k] = 1; fn(); } };
   const cp = new THREE.Vector3(0, 1.62, 1.35); car.localToWorld(cp); cam.position.copy(cp); cam.rotation.set(-0.02 + Math.sin(t * 1.1) * 0.008, F.th + Math.sin(t * 0.6) * 0.025, 0);
   hemi.intensity = 0.28 * SET.bright; flash.intensity = 0; scene.fog.density = 0.03;
-  const k = ease((t - 0.5) / 4.2); carDoors(car, k);
+  // 문: 대표님이 달려와 멈칫할 때까지는 반쯤 열린 채 천천히(틈으로 보이게), 비상계단으로 돌아서면 빠르게 닫힘
+  const kt = (F.bst === 'run' || F.bst === 'stop') ? 0.45 : 1, kr = kt < 1 ? 0.2 : 0.45;
+  if (t > 0.5) F.kc = Math.min(kt, (F.kc || 0) + kr * dt); carDoors(car, ease(F.kc || 0));
+  if (F.bst === 'run' && t > 4.2) { F.bst = 'stair'; }   // 길이 길어 늦으면 바로 계단으로
   if (t > 0.25) once('btn', () => { S.beep(); toast('🛗 닫힘 버튼… 빨리, 빨리…!', '#ddd', 2200); });
   // 대표님: 달려옴 → 문 앞에서 멈칫(닫힐 걸 앎) → 옆 비상계단으로 뛰어감 → 문 쾅
   if (F.bst === 'run' && t > 0.3) {
@@ -1145,19 +1148,19 @@ function elevTick(dt) {
     F.stepT = (F.stepT || 0) - dt; if (F.stepT <= 0) { F.stepT = 0.28; S.step(0.22, 0); }
   } else if (F.bst === 'stop') {
     b.yaw = Math.atan2(e.dx, e.dy); B.group.rotation.y = lerpAngle(B.group.rotation.y, b.yaw, Math.min(1, dt * 8)); B.update(dt, 0, 'idle', G.t); B.head.rotation.y = Math.sin((t - F.st0) * 9) * 0.25;
-    if (t - F.st0 > 0.55) { F.bst = 'stair'; B.head.rotation.y = 0; }
+    if (t - F.st0 > 1.1) { F.bst = 'stair'; B.head.rotation.y = 0; }
   } else if (F.bst === 'stair') {
     const sx = G.stair.cx, sz = G.stair.cz, d = walkTo(b, B, sx, sz, F.sp * 0.95, dt);
     if (d < 1.4) G.stair.hinge.rotation.y = Math.max(-1.4, G.stair.hinge.rotation.y - dt * 6);
     F.stepT = (F.stepT || 0) - dt; if (F.stepT <= 0) { F.stepT = 0.26; S.step(0.2, 0); }
     if (d < 0.15) { F.bst = 'gone'; F.gone = t; B.group.visible = false; S.thud(0.35); }
   } else if (F.bst === 'gone') { if (t - F.gone > 0.5) { G.stair.hinge.rotation.y = Math.min(0, G.stair.hinge.rotation.y + dt * 5); once('slam', () => S.thud(0.5)); } }
-  if (t > 4.6 && F.bst !== 'gone') { F.bst = 'gone'; F.gone = t; B.group.visible = false; }   // 문이 이미 닫힘
-  if (t > 4.7) once('shut', () => { S.thud(0.4); shake(0.15); });
-  if (t > 5.1) { once('ride', () => { toast('🛗 B1 → 1층…\n아래 비상계단에서 발소리가 따라 올라온다', '#ddd', 3200); tone(55, 3.2, 'sine', 0.05, 50); });
+  if ((F.kc || 0) >= 1 && !F.shutT) { F.shutT = t; S.thud(0.4); shake(0.15); if (F.bst !== 'gone') { F.bst = 'gone'; F.gone = t; B.group.visible = false; } }   // 문 닫힘
+  const ts = F.shutT ? t - F.shutT : -1;
+  if (ts > 0.4) { once('ride', () => { toast('🛗 B1 → 1층…\n아래 비상계단에서 발소리가 따라 올라온다', '#ddd', 3200); tone(55, 3.2, 'sine', 0.05, 50); });
     cam.position.x += (Math.random() - 0.5) * 0.012; cam.position.y += (Math.random() - 0.5) * 0.012;
-    F.stepT = (F.stepT || 0) - dt; if (F.stepT <= 0) { F.stepT = 0.33; S.step(0.06 + (t - 5.1) * 0.025, Math.sin(t * 3) * 0.6); } }
-  if (t > 8.3) once('arrive', () => { S.ding(); startRoom(); });
+    F.stepT = (F.stepT || 0) - dt; if (F.stepT <= 0) { F.stepT = 0.33; S.step(0.06 + (ts - 0.4) * 0.025, Math.sin(t * 3) * 0.6); } }
+  if (ts > 3.6) once('arrive', () => { S.ding(); startRoom(); });
 }
 // 1층 엘리베이터 홀. 로컬: 가로 x -5..5, 세로 z -4..4, 엘리베이터 = 뒷벽(z=-4) 가운데
 const RM = { ox: 0, oz: -200 };
