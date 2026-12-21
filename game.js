@@ -31,7 +31,7 @@ const MW = DF.mw, MH = DF.mh, W = MW * 2 + 1, H = MH * 2 + 1;   // 난이도별 
 const B_PATROL = DF.bp, B_CHASE = DF.bc, B_SEARCH = DF.bs;
 const TIME_LIMIT = DF.time * 60;
 // 설정(브라우저에 저장)
-const SET = Object.assign({ bgm: 0.7, sfx: 0.9, sens: 1, bright: 1, fov: 72, shake: true }, JSON.parse(localStorage.getItem('ygSet') || '{}'));
+const SET = Object.assign({ bgm: 0.7, sfx: 0.9, sens: 1, bright: 1, fov: 72, shake: true, look: 'mouse' }, JSON.parse(localStorage.getItem('ygSet') || '{}'));
 const LINES = ['어디가노!', '퇴근은 무슨!', '일 다 했나?', '보고서 어딨노!', '야근이다!', '내일 아침까지!'];
 
 // ───────── 렌더러·장면
@@ -712,17 +712,26 @@ if (MOBILE) { $('coopBtn').disabled = true; $('coopBtn').style.opacity = 0.45; $
 else { const cs = Q.get('coop') === 'lobby' ? coopSession() : null; setupLobby({ $, panel, DIFFS, TEST, auto: cs && cs.code ? cs : null }); $('coopBtn').onclick = () => panel('mCoop'); }
 $('goBtn').onclick = () => startGame();
 // 설정 슬라이더
-const SETROWS = [['bgm', '배경음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sfx', '효과음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sens', '마우스 감도', 0.3, 2.5, 0.05, v => v.toFixed(2) + '배'], ['bright', '밝기', 0.6, 1.8, 0.05, v => Math.round(v * 100) + '%'], ['fov', '시야각', 60, 95, 1, v => v + '°']];
-$('setRows').innerHTML = SETROWS.map(([k, n, a, b, st]) => `<label>${n}<input type="range" min="${a}" max="${b}" step="${st}" data-k="${k}"><span data-v="${k}"></span></label>`).join('') + `<label>화면 흔들림<input type="checkbox" data-k="shake"><span></span></label>`;
+const SETROWS = [['bgm', '배경음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sfx', '효과음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sens', '시선 감도', 0.3, 2.5, 0.05, v => v.toFixed(2) + '배'], ['bright', '밝기', 0.6, 1.8, 0.05, v => Math.round(v * 100) + '%'], ['fov', '시야각', 60, 95, 1, v => v + '°']];
+$('setRows').innerHTML = SETROWS.map(([k, n, a, b, st]) => `<label>${n}<input type="range" min="${a}" max="${b}" step="${st}" data-k="${k}"><span data-v="${k}"></span></label>`).join('') + `<label>화면 흔들림<input type="checkbox" data-k="shake"><span></span></label>` + `<label>시선 조작<select data-k="look"><option value="mouse">🖱️ 마우스</option><option value="keys">⌨️ 방향키 ← ↑ ↓ →</option></select><span></span></label>`;
+// 시선 조작: 마우스 / 방향키(← → 좌우, ↑ ↓ 위아래). 이동은 둘 다 WASD — 방향키 모드에선 방향키로 걷지 않음
+function lookHelp() { const el = document.querySelector('#mMain .keys'); if (el) { const b = [...el.querySelectorAll('span')].find(x => /시점/.test(x.textContent)); if (b) b.innerHTML = SET.look === 'keys' ? '<b>← ↑ ↓ →</b> 시점' : '<b>마우스</b> 시점'; } }
+function lookKeys(dt) {
+  if (SET.look !== 'keys' || G.paused || (CO && CO.chatOn)) return;
+  const h = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), v = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0); if (!h && !v) return;
+  const k = dt * 2.3 * SET.sens, p = G.p;
+  if (p.hide >= 0 || p.rHide) { p.peek = clamp((p.peek || 0) + h * k * 0.5, -0.45, 0.45); p.peekP = clamp((p.peekP || 0) + v * k * 0.3, -0.12, 0.1); return; }
+  p.yaw += h * k; p.pitch = clamp(p.pitch + v * k * 0.7, -1.3, 1.3);
+}
 function applySet() {
   if (master) master.gain.value = 0.9 * SET.sfx; if (bgmG) bgmG.gain.value = SET.bgm;
   renderer.toneMappingExposure = 1.15 * SET.bright; cam.fov = SET.fov; cam.updateProjectionMatrix();
   for (const [k, , , , , f] of SETROWS) { const i = document.querySelector(`[data-k="${k}"]`); i.value = SET[k]; document.querySelector(`[data-v="${k}"]`).textContent = f(SET[k]); }
-  document.querySelector('[data-k="shake"]').checked = SET.shake;
+  document.querySelector('[data-k="shake"]').checked = SET.shake; document.querySelector('[data-k="look"]').value = SET.look === 'keys' ? 'keys' : 'mouse'; lookHelp();
   localStorage.setItem('ygSet', JSON.stringify(SET));
 }
-document.querySelectorAll('#setRows input').forEach(i => (i.oninput = () => { SET[i.dataset.k] = i.type === 'checkbox' ? i.checked : +i.value; applySet(); if (i.dataset.k === 'sfx') { ac(); tone(880, 0.08, 'sine', 0.05); } }));
-$('setReset').onclick = () => { Object.assign(SET, { bgm: 0.7, sfx: 0.9, sens: 1, bright: 1, fov: 72, shake: true }); applySet(); };
+document.querySelectorAll('#setRows input, #setRows select').forEach(i => (i.oninput = i.onchange = () => { SET[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.tagName === 'SELECT' ? i.value : +i.value; applySet(); if (i.dataset.k === 'sfx') { ac(); tone(880, 0.08, 'sine', 0.05); } }));
+$('setReset').onclick = () => { Object.assign(SET, { bgm: 0.7, sfx: 0.9, sens: 1, bright: 1, fov: 72, shake: true, look: 'mouse' }); applySet(); };
 applySet();
 // 일시정지: 게임 중 Esc(마우스 잠금 풀림) → 계속 / 설정 / 메인 메뉴
 function pause(on) {
@@ -1500,7 +1509,7 @@ if (MOBILE) {
     tc.classList.toggle('show', (G.phase === 'play' || G.phase === 'chase' || G.phase === 'room') && !G.paused); $('tItems').style.display = G.phase === 'play' ? '' : 'none'; $('tFlash').style.display = G.phase === 'chase' ? 'none' : ''; $('tAct').style.display = G.phase === 'chase' ? 'none' : ''; }, 150);
 }
 function moveP(dt, chase) {
-  const p = G.p, jy = G.joy && Math.hypot(G.joy.x, G.joy.y) > 0.18 ? G.joy : null, f = jy ? -jy.y : (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = jy ? jy.x : (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+  const p = G.p, jy = G.joy && Math.hypot(G.joy.x, G.joy.y) > 0.18 ? G.joy : null, AR = SET.look !== 'keys', f = jy ? -jy.y : (K.KeyW || (AR && K.ArrowUp) ? 1 : 0) - (K.KeyS || (AR && K.ArrowDown) ? 1 : 0), s = jy ? jy.x : (K.KeyD || (AR && K.ArrowRight) ? 1 : 0) - (K.KeyA || (AR && K.ArrowLeft) ? 1 : 0);
   const want = K.ShiftLeft || K.ShiftRight, moving = f || s, run = want && !p.ex && p.stm > 0 && moving;
   if (run) { p.stm = Math.max(0, p.stm - dt / DRAIN); if (!p.stm) p.ex = true; } else { p.stm = Math.min(1, p.stm + dt / REC); if (p.ex && p.stm >= REARM) p.ex = false; }
   p.running = run;
@@ -1852,6 +1861,7 @@ function frame(now) {
   const dt = stepping ? (window.__sdt || 0.05) : Math.min(0.05, (now - last) / 1000); last = now;
   if ((G.paused && !CO) || (window.__freeze && !stepping)) { if (window.__cam) { const c = window.__cam; cam.position.set(...c.p); cam.lookAt(...c.l); } if (G.phase === 'menu' && MS) renderer.render(MS.scene, MS.cam); else renderer.render(scene, cam); return; }   // __freeze = 시험 캡처 중 실시간 진행 멈춤
   G.t += dt;
+  if (['play', 'chase', 'room', 'elev'].includes(G.phase) && !(G.scareT > 0)) lookKeys(dt);
   if (CO) { CO.lastFrame = performance.now(); coopTick(dt); }
   const p = G.p;
   if (G.scareT > 0) {

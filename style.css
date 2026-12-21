@@ -58,6 +58,7 @@ canvas{display:block}
 #setRows label{display:grid;grid-template-columns:130px 1fr 70px;align-items:center;gap:12px;font:700 17px 'Malgun Gothic';margin:12px 0}
 #setRows input[type=range]{width:100%;accent-color:#d81e28}
 #setRows input[type=checkbox]{width:22px;height:22px;accent-color:#d81e28}
+#setRows select{width:100%;padding:6px 8px;background:#1b1d22;color:#eee;border:1px solid #444;border-radius:6px;font:700 16px 'Malgun Gothic'}
 #setRows span{color:#ffd966;text-align:right}
 /* 메인 화면: 왼쪽 어두운 띠 + 큰 글씨 메뉴, 뒤로 3D 밤 건물 */
 #menu.title{background:transparent;justify-content:flex-start;align-items:stretch}
