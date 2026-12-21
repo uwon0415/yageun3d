@@ -3,7 +3,7 @@
 import * as THREE from './lib/three.module.js';
 import { makeBoss } from './boss.js';
 import { loadModels, part, MODELS } from './models.js';
-import { makeMenuScene } from './menuScene.js';
+import { makeMenuScene } from './menuScene.js?v=12211700';
 await loadModels();
 
 const $ = id => document.getElementById(id);
