@@ -677,12 +677,16 @@ $('startBtn').onclick = () => panel('mMode');
 $('soloBtn').onclick = () => panel('mDiff');
 $('setBtn').onclick = () => { setBack = 'mMain'; panel('mSet'); };
 // 👀 눈치 모드: 작은 창으로 다시 열기(팝업) — 작은 창이면 글자·칸 자동 축소
+const IN_APP = !!window.ptY3 || /Electron/.test(navigator.userAgent);   // 픽셀톡(일렉트론) 창 안
 $('smallBtn').onclick = () => {
-  if (window.ptY3) { try { window.ptY3.mini && window.ptY3.mini(true); } catch {} location.href = `index.html?d=${DKEY}&small=1&pt=1`; return; }   // 픽셀톡 창: 새 창 말고 지금 창을 작게(창 2개 X)
+  if (IN_APP) {   // 픽셀톡 창: 새 창 말고 지금 창을 작게(창 2개·큰 창 끄면 작은 창도 꺼지던 것 X)
+    if (window.ptY3 && window.ptY3.mini) { try { window.ptY3.mini(true); } catch {} }
+    else { sessionStorage.setItem('ygBig', JSON.stringify([screenX, screenY, outerWidth, outerHeight])); try { resizeTo(736, 479); moveTo((screen.availLeft || 0) + screen.availWidth - 744, (screen.availTop || 0) + screen.availHeight - 487); } catch {} }   // 옛 픽셀톡(3.0.12 이하)
+    location.href = `index.html?d=${DKEY}&small=1&pt=1`; return; }
   const w = window.open(`index.html?d=${DKEY}&small=1`, 'yg_small', 'width=720,height=440,menubar=no,toolbar=no,location=no,status=no'); if (!w) toast('팝업이 막혔어요 — 주소창 오른쪽에서 팝업 허용', '#ffd966', 3000); };
 const fitSmall = () => document.body.classList.toggle('small', Q.has('small') || innerWidth < 900 || innerHeight < 560);
 addEventListener('resize', fitSmall); fitSmall();
-if (Q.has('small') && window.ptY3) { const b = document.createElement('button'); b.id = 'bigBtn'; b.className = 't g'; b.innerHTML = '↗ 크게 보기 <small class="nm">눈치 모드 끝</small>'; $('smallBtn').after(b); b.onclick = () => { try { window.ptY3.mini && window.ptY3.mini(false); } catch {} location.href = `index.html?d=${DKEY}`; }; }
+if (Q.has('small') && IN_APP) { const b = document.createElement('button'); b.id = 'bigBtn'; b.className = 't g'; b.innerHTML = '↗ 크게 보기 <small class="nm">눈치 모드 끝</small>'; $('smallBtn').after(b); b.onclick = () => { if (window.ptY3 && window.ptY3.mini) { try { window.ptY3.mini(false); } catch {} } else { try { const g = JSON.parse(sessionStorage.getItem('ygBig') || 'null') || [100, 80, 1280, 760]; resizeTo(g[2], g[3]); moveTo(g[0], g[1]); } catch {} } location.href = `index.html?d=${DKEY}`; }; }
 if (Q.has('small')) { $('smallBtn').style.display = 'none'; SET.bgm = Math.min(SET.bgm, 0.35); SET.sfx = Math.min(SET.sfx, 0.5); }
 // ` 키(물결표 키): 바로 엑셀처럼 보이는 화면 + 소리 끔 + 일시정지. 다시 누르면 돌아옴
 { const t = $('xlT'), cols = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], names = ['거래처', '품목', '수량', '단가', '공급가', '부가세', '합계', '비고'], co = ['(주)한빛상사', '대성물산', '미래로유통', '청솔산업', '동해무역', '세진테크', '하나로상회', '두리마켓', '신우팜', '정우솔루션'];
