@@ -263,3 +263,26 @@ body.mobile #skipBtn small{display:none}
   repeating-linear-gradient(to bottom,rgba(10,11,13,.9) 0 1.6vh,rgba(0,0,0,0) 1.6vh 13vh),
   linear-gradient(to right,rgba(4,5,7,.9) 0,rgba(4,5,7,0) 13%,rgba(4,5,7,0) 87%,rgba(4,5,7,.9) 100%)}
 @media (max-height:520px){#story .bar{height:8vh}#story .sub{font-size:clamp(12px,3.6vh,16px);bottom:9vh;line-height:1.4}#skipBtn{top:calc(8vh + 6px);padding:5px 12px}}
+/* 협동 */
+#mCoop .cpl{display:flex;align-items:center;gap:10px;font:700 18px 'Malgun Gothic';color:#c9c4bb;margin:6px 0}
+#mCoop input{font:800 20px 'Malgun Gothic';padding:8px 12px;border-radius:8px;border:1px solid #444;background:#1b1c22;color:#fff;width:200px}
+#mCoop .cprow{display:flex;align-items:center;gap:14px}
+#mCoop .cpcode{font:800 20px 'Malgun Gothic';color:#c9c4bb}#mCoop .cpcode b{font-size:46px;color:#ffd966;letter-spacing:6px;margin-left:12px}
+#cpList{list-style:none;padding:0;margin:10px 0;font:800 20px 'Malgun Gothic';color:#eee}
+#cpList li{display:flex;align-items:center;gap:8px;margin:4px 0}#cpList li i{width:12px;height:12px;border-radius:50%}#cpList small{color:#8a8f99;font-size:14px}#cpList .em{color:#8a8f99;font-size:15px}
+#cpDiff{display:flex;gap:8px;flex-wrap:wrap}
+#menu.title .menubox #cpDiff button{font-size:18px;padding:6px 12px;margin:2px 0;border:1px solid #444;border-radius:8px;color:#aaa}
+#menu.title .menubox #cpDiff button::before{display:none}
+#menu.title .menubox #cpDiff button.on{color:#fff;border-color:#ffd966;background:rgba(255,217,102,.12)}
+#menu.title .menubox #cpDiff button:disabled{cursor:default}
+#mCoop .cphelp{font-size:14px;color:#8a8f99;line-height:1.6;margin:6px 0 0}
+#cohud{position:fixed;top:52px;right:18px;display:none;flex-direction:column;align-items:flex-end;gap:4px;font:800 15px 'Malgun Gothic';text-shadow:0 2px 4px #000;pointer-events:none;z-index:3}
+#cohud div{background:rgba(0,0,0,.5);padding:4px 10px;border-radius:8px;display:flex;align-items:center;gap:7px}
+#cohud i{width:10px;height:10px;border-radius:50%;display:inline-block}
+#cohud span{font-weight:600;color:#ddd}#cohud .off{color:#888}
+#cohud .bd{color:#7bd389;font-size:17px}#cohud .tip{color:#888;font-size:12px;background:none}
+#coqc{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 16px;font:800 17px 'Malgun Gothic';z-index:6;display:flex;gap:16px;align-items:center}
+#coqc b{background:#d81e28;border-radius:6px;padding:0 7px;margin-right:6px}#coqc small{color:#999}
+#coRes{margin:10px 0 0;font:700 18px 'Malgun Gothic';line-height:1.8;color:#ddd}
+#coRes i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+#coRes .sum{color:#ffd966;font-size:22px;margin-top:6px}

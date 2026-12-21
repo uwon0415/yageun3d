@@ -4,6 +4,7 @@ import * as THREE from './lib/three.module.js';
 import { makeBoss } from './boss.js';
 import { loadModels, part, MODELS } from './models.js';
 import { makeMenuScene } from './menuScene.js?v=12211700';
+import { coopSession, setupLobby, connectGame, COLORS, cleanName } from './coop.js?v=12212000';
 await loadModels();
 
 const $ = id => document.getElementById(id);
@@ -35,6 +36,11 @@ const LINES = ['어디가노!', '퇴근은 무슨!', '일 다 했나?', '보고�
 // ───────── 렌더러·장면
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const MOBILE = Q.has('mobile') || (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches); if (MOBILE) document.body.classList.add('mobile');
+// 협동(PC 전용): 로비에서 시작한 판이면 세션(방 코드·자리·이름·시드)을 읽음
+const CO_S = Q.get('coop') === '1' ? coopSession() : null;
+const CO = CO_S && CO_S.seed != null && +Q.get('seed') === CO_S.seed && !MOBILE ? { ...CO_S, host: !!CO_S.host, me: 'p' + CO_S.slot, n: Math.max(1, (CO_S.players || []).length), ps: {}, res: {}, sendT: 0, wT: 0, boardT: 0 } : null;
+const CO_SP = CO ? 1 + 0.05 * (CO.n - 1) : 1, CO_VIS = CO ? 1 + 0.08 * (CO.n - 1) : 1, CO_INS = CO ? 1 + 0.12 * (CO.n - 1) : 1;   // 사람 1명 늘 때마다 대표님 속도 +5% · 시야 +8% · 캐비닛 확인 +12%
+let MUTE = false;   // 방장이 다른 사람 기준으로 대표님을 계산하는 동안 내 화면 소리·글 끔
 const STANDALONE = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (MOBILE && !STANDALONE) {
@@ -145,10 +151,12 @@ if (!TEST) { try { const a = ac(); if (a.state === 'running') menuBgmKick(); els
 if (TEST) { const t = $('tapStart'); if (t) t.remove(); }
 function out(pan = 0) { const a = ac(); const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); p.connect(master); return p; }
 function tone(f, d, type = 'sine', v = 0.05, f2 = null, pan = 0, delay = 0) {
+  if (MUTE) return;
   const a = ac(), t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
   g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(g).connect(out(pan)); o.start(t0); o.stop(t0 + d + 0.02);
 }
 function noise(d, v = 0.1, lp = 1200, pan = 0, hp = 0) {
+  if (MUTE) return;
   const a = ac(), n = (a.sampleRate * d) | 0, b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0);
   for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; const g = a.createGain(); g.gain.value = v;
@@ -639,6 +647,9 @@ addEventListener('keydown', e => {
   if (G.phase === 'story') { if (['Enter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); endStory(); } return; }
   if (G.phase === 'room') { if (e.code === 'Space') { e.preventDefault(); interact(); } if (e.code === 'KeyF') { G.p.flash = !G.p.flash; tone(1800, 0.03, 'square', 0.03); } return; }
   if (G.phase !== 'play') return;
+  if (CO && e.code === 'KeyT' && !e.repeat) { CO.qc.classList.toggle('hide'); return; }
+  if (CO && !CO.qc.classList.contains('hide') && /^Digit[1-4]$/.test(e.code)) { coSend({ t: 'qc', i: +e.code.slice(5) - 1 }); CO.qc.classList.add('hide'); return; }
+  if (G.p.dead) { if (e.code === 'Space') { e.preventDefault(); coSpecNext(); } return; }
   // 픽셀톡 2D와 같은 키: Space 상호작용 · Q 섬광탄 · E 내비(가까운 열쇠 방향·거리) · R 미끼 (한글 자판 ㅂ/ㄷ/ㄱ도 그대로)
   if (e.code === 'Space') { e.preventDefault(); interact(); }
   if (e.code === 'KeyF') { G.p.flash = !G.p.flash; tone(1800, 0.03, 'square', 0.03); }
@@ -657,9 +668,10 @@ function startGame() { ac(); menuBgm(false); if (!TEST) setTimeout(() => gameBgm
 function beginPlay() { $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); toast(`🔑 지하 서랍에서 발전기 열쇠 4개 → ⚡ 발전기 → 🛗 엘리베이터\n먼저 벽의 공지를 읽어 보자`, '#fff', 5000); }
 
 // ───────── 메뉴: 게임 시작(난이도) · 설정 · 게임 종료 / 일시정지(Esc)
-const panel = (id) => { for (const k of ['mMain', 'mDiff', 'mSet', 'mGo', 'mQuit', 'mPause']) $(k).classList.toggle('hide', k !== id); G.menuPanel = id; };
+const panel = (id) => { for (const k of ['mMain', 'mDiff', 'mSet', 'mGo', 'mQuit', 'mPause', 'mCoop', 'mMode']) $(k).classList.toggle('hide', k !== id); G.menuPanel = id; };
 let setBack = 'mMain';
-$('startBtn').onclick = () => panel('mDiff');
+$('startBtn').onclick = () => panel('mMode');
+$('soloBtn').onclick = () => panel('mDiff');
 $('setBtn').onclick = () => { setBack = 'mMain'; panel('mSet'); };
 // 👀 눈치 모드: 작은 창으로 다시 열기(팝업) — 작은 창이면 글자·칸 자동 축소
 $('smallBtn').onclick = () => { const w = window.open(`index.html?d=${DKEY}&small=1`, 'yg_small', 'width=720,height=440,menubar=no,toolbar=no,location=no,status=no'); if (!w) toast('팝업이 막혔어요 — 주소창 오른쪽에서 팝업 허용', '#ffd966', 3000); };
@@ -684,6 +696,9 @@ document.querySelectorAll('#mDiff [data-d]').forEach(b => {
   b.onclick = () => { const d = b.dataset.d; localStorage.setItem('ygDiff', d); if (d === DKEY) return startGame(); location.href = location.pathname + `?d=${d}&go=1` + (TEST ? '&test' : '') + (Q.get('seed') ? '&seed=' + Q.get('seed') : ''); };
 });
 if (Q.has('go')) { panel('mGo'); $('goT').textContent = `난이도: ${DF.name}`; }
+if (CO) { $('goT').innerHTML = `👥 협동 ${CO.n}명 · ${DF.name}<small style="display:block;font-size:16px;color:#8a8f99;font-weight:600;margin-top:6px">방 ${CO.code} · 나: ${cleanName(CO.name)}${CO.host ? ' (방장)' : ''}</small>`; document.querySelector('#mGo [data-back]').style.display = 'none'; }
+if (MOBILE) { $('coopBtn').disabled = true; $('coopBtn').style.opacity = 0.45; $('coopBtn').lastElementChild.textContent = 'PC에서만 할 수 있어요'; }
+else { const cs = Q.get('coop') === 'lobby' ? coopSession() : null; setupLobby({ $, panel, DIFFS, TEST, auto: cs && cs.code ? cs : null }); $('coopBtn').onclick = () => panel('mCoop'); }
 $('goBtn').onclick = () => startGame();
 // 설정 슬라이더
 const SETROWS = [['bgm', '배경음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sfx', '효과음', 0, 1, 0.05, v => Math.round(v * 100) + '%'], ['sens', '마우스 감도', 0.3, 2.5, 0.05, v => v.toFixed(2) + '배'], ['bright', '밝기', 0.6, 1.8, 0.05, v => Math.round(v * 100) + '%'], ['fov', '시야각', 60, 95, 1, v => v + '°']];
@@ -701,7 +716,7 @@ applySet();
 // 일시정지: 게임 중 Esc(마우스 잠금 풀림) → 계속 / 설정 / 메인 메뉴
 function pause(on) {
   if (on === !!G.paused || !['play', 'chase', 'room', 'elev'].includes(G.phase) || G.scareT > 0) return;
-  G.paused = on; $('menu').classList.toggle('hide', !on); $('menu').classList.toggle('paused', on); if (on) { panel('mPause'); setBack = 'mPause'; if (AC) AC.suspend(); } else { if (AC) AC.resume(); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); }
+  G.paused = on; if (on && CO) for (const k in K) K[k] = false; $('menu').classList.toggle('hide', !on); $('menu').classList.toggle('paused', on); if (on) { panel('mPause'); setBack = 'mPause'; if (AC) AC.suspend(); } else { if (AC) AC.resume(); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); }
 }
 $('resumeBtn').onclick = () => pause(false);
 $('pSetBtn').onclick = () => { setBack = 'mPause'; panel('mSet'); };
@@ -711,7 +726,7 @@ $('againBtn').onclick = restart;
 $('note').onclick = () => $('note').classList.add('hide');
 document.querySelectorAll('#pad button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if (G.pad != null) padKey({ code: b.dataset.c }); }));
 document.querySelectorAll('#pickbtns button').forEach(b => (b.onclick = () => choose(+b.dataset.i)));
-function restart() { location.href = location.pathname + `?d=${DKEY}&go=1` + (TEST ? '&test' : ''); }
+function restart() { if (CO) return coToLobby(); location.href = location.pathname + `?d=${DKEY}&go=1` + (TEST ? '&test' : ''); }
 
 // ───────── 미니맵 (왼쪽 아래, 가본 곳만 밝혀짐)
 const mm = document.createElement('canvas'); mm.id = 'mini'; document.body.appendChild(mm); const mg = mm.getContext('2d');
@@ -727,6 +742,7 @@ function drawMini() {
   if (G.gen && (G.seen.has(G.gen.y * W + G.gen.x) || p.slots + p.keys >= 4)) { mg.fillStyle = G.genOn ? '#ffd23a' : ((G.t * 2) | 0) % 2 || p.slots + p.keys < 4 ? '#e6b31e' : '#fff2a8'; mg.fillRect(G.gen.x * u, G.gen.y * u, u, u); }
   if (G.decoy && G.decoy.landed) { mg.fillStyle = '#55bbff'; mg.beginPath(); mg.arc(G.decoy.x / CS * u, G.decoy.z / CS * u, u * 0.45 + Math.sin(G.t * 8) * 1.2, 0, 7); mg.fill(); }
   for (const o of G.bosses || []) if (o.B.group.visible && (G.lit > 0 || (o.b.mode === 'chase' && G.p.hide < 0))) { mg.fillStyle = '#ff2a2a'; mg.beginPath(); mg.arc(o.b.x / CS * u, o.b.z / CS * u, u * 0.45, 0, 7); mg.fill(); }   // 조명탄·추격 중에만 대표님 위치
+  if (CO) coMini(mg, u);
   const ax = p.x / CS * u, ay = p.z / CS * u, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
   mg.fillStyle = '#ffd966'; mg.beginPath(); mg.moveTo(ax + fx * u * 0.8, ay + fz * u * 0.8); mg.lineTo(ax - fz * u * 0.4 - fx * u * 0.3, ay + fx * u * 0.4 - fz * u * 0.3); mg.lineTo(ax + fz * u * 0.4 - fx * u * 0.3, ay - fx * u * 0.4 - fz * u * 0.3); mg.fill();
   mm.style.display = G.phase === 'play' && G.area === 'maze' ? 'block' : 'none';
@@ -737,7 +753,7 @@ const obj = document.createElement('div'); obj.id = 'obj'; document.body.appendC
 const arrow = document.createElement('div'); arrow.id = 'arrow'; arrow.innerHTML = '<b>▲</b><span></span>'; document.body.appendChild(arrow);
 let shoutT = 0;
 function shout(txt, col = '#ff1f1f', ms = 2200, sub = '') {
-  if (G.scareT > 0 || G.phase === 'chase') return; const b = $('big');
+  if (MUTE || G.scareT > 0 || G.phase === 'chase') return; const b = $('big');
   b.innerHTML = txt + (sub ? `<div style="font-size:24px;-webkit-text-stroke:0;color:#fff;text-shadow:0 2px 6px #000">${sub}</div>` : ''); b.style.color = col; b.style.top = '';
   clearTimeout(shoutT); shoutT = setTimeout(() => { b.textContent = ''; b.style.top = ''; b.style.color = ''; }, ms);
 }
@@ -746,11 +762,13 @@ function guide() {
   if (G.phase === 'room') { [t, tgt] = roomGuide(); }
   else if (G.area === 'intro') { t = G.readBoard ? '🚶 오른쪽 계단으로 걸어 내려가기 → 지하 1층' : '📢 벽의 공지를 읽어보자 (Space)'; tgt = G.readBoard ? G.introDoor : G.introBoard; }
   else if (G.area === 'maze') {
-    if (F && F.stage === 'wait') t = '🛗 엘리베이터가 내려오는 중… 기다려';
+    if (p.dead) { const P = CO && CO.ps[CO.spec]; t = P ? `👻 관전 중: ${P.name} — Space 다른 동료 보기` : '👻 관전 중 — 살아 있는 동료를 기다리는 중'; }
+    else if (F && F.stage === 'wait') t = '🛗 엘리베이터가 내려오는 중… 기다려';
     else if (F && F.stage === 'hide' && F.open && p.hide < 0) { t = '🏃 주황 «비상계단» 문으로!! (Space · 미니맵 주황 칸)'; tgt = { x: G.stair.cx, z: G.stair.cz }; }
     else if (F && F.stage === 'hide') { t = p.hide >= 0 ? '🤫 숨죽이고 기다려… 대표님이 지나갈 때까지' : '🗄️ 엘리베이터 옆 캐비닛에 숨으세요!! (Space)'; if (p.hide < 0) { let bd = 1e9; for (const q of G.hallCabs) { const d = Math.hypot(q.cx - p.x, q.cz - p.z); if (d < bd) { bd = d; tgt = { x: q.cx, z: q.cz }; } } } }
     else if (F && F.stage === 'escape') { t = p.hide >= 0 ? '🏃 Space로 캐비닛에서 나와서 → 주황 «비상계단» 문으로!' : '🏃 주황 «비상계단» 문으로!! (Space · 미니맵 주황 칸)'; tgt = { x: G.stair.cx, z: G.stair.cz }; }
     else if (G.b.mode === 'chase' && p.hide < 0) t = '😱 도망가세요!! 캐비닛에 숨거나 흰 선 안으로!';
+    else if (G.elevOpen) { const bd = CO && CO.board; t = `🛗 초록 «탑승» 칸(엘리베이터 앞)으로! 모두 모이면 출발${bd ? ` (${bd[0]}/${bd[1]})` : ''}`; tgt = { x: cc(G.exit.x), z: cc(G.exit.y) }; }
     else if (G.navUntil > G.t && navKey()) { const q = navKey(); t = `🧭 내비: 가장 가까운 열쇠까지 (${Math.ceil(G.navUntil - G.t)}초)`; tgt = { x: q.cx, z: q.cz }; }
     else if (p.slots + p.keys < 4) t = `🔑 서랍을 뒤져 발전기 열쇠 찾기 (${p.slots + p.keys}/4)` + (p.codeFound ? '' : ' · 📝 비밀번호 포스트잇도');
     else if (!G.genOn) { t = '⚡ 발전기(미니맵 노란 칸)에 열쇠 4개 꽂기'; tgt = { x: G.gen.cx, z: G.gen.cz }; }
@@ -768,7 +786,7 @@ function guide() {
 
 // ───────── 화면 글
 let toastTimer = 0;
-function toast(s, col = '#fff', ms = 1800) { const t = $('toast'); t.textContent = mk(s); t.style.color = col; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.textContent = ''), ms); }
+function toast(s, col = '#fff', ms = 1800) { if (MUTE) return; const t = $('toast'); t.textContent = mk(s); t.style.color = col; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.textContent = ''), ms); }
 function hud() {
   const p = G.p; if (G.area === 'room') { $('stat').innerHTML = '🏢 1층 엘리베이터 홀'; $('items').innerHTML = `<div class="${p.flash ? '' : 'off'}">F 🔦</div>`; $('timer').textContent = ''; return; }
   if (G.area === 'run') { $('stat').innerHTML = '🏃 복도 — 정문 출구까지!'; $('items').innerHTML = ''; $('timer').textContent = ''; return; }
@@ -794,6 +812,7 @@ function facingProp() {
 }
 function interact() {
   const p = G.p; if (G.phase === 'room') return roomInteract();
+  if (p.dead) return;
   if (p.hide >= 0) return leaveCab();
   const q = facingProp(); if (!q) return;
   if (q.type === 'down') return goDown();
@@ -802,26 +821,29 @@ function interact() {
   if (q.type === 'drawer') {
     q.open = true; S.drawer(); makeNoise(p.x, p.z, 7); if (q.item) { q.pickT = G.t; }
     const k = q.k;
-    if (k === 'key') { p.keys++; S.key(); toast(`🔑 열쇠 발견! (${p.keys + p.slots}/4)`, '#ffd966'); }
+    if (k === 'key') { if (!CO) p.keys++; S.key(); toast(`🔑 열쇠 발견! (${p.keys + p.slots + (CO ? 1 : 0)}/4)`, '#ffd966'); }
     else if (k === 'code') { p.codeFound = true; S.item(); $('note').classList.remove('hide'); setTimeout(() => $('note').classList.add('hide'), 3500); }
     else if (k) { p.it[k]++; S.item(); toast({ fb: '💥 섬광탄 +1 (Q)', fl: '🧭 내비 +1 (E)', dc: '📱 미끼 폰 +1 (R)' }[k], '#7bd389'); }
     else toast('빈 서랍…', '#aaa', 900);
-  } else if (q.type === 'cab') enterCab(q);
+    if (CO) coSend({ t: 'drawer', i: G.drawers.indexOf(q) });
+  } else if (q.type === 'cab') { if (CO && coCabTaken(G.cabs.indexOf(q))) return toast('🗄️ 동료가 이미 숨어 있다! 다른 캐비닛으로', '#ff9a3d', 1600); enterCab(q); }
   else if (q.type === 'stair') {
     return toast('🔒 비상계단 문이 잠겨 있다', '#ccc');
   }
   else if (q.type === 'gen') {
     if (G.genOn) return toast('⚡ 발전기 가동 중 — 🛗 엘리베이터로!', '#ffd23a');
+    if (CO) { if (p.keys) coSend({ t: 'gen' }); else toast(`⚡ 열쇠 구멍이 4개… (${p.slots}/4) 서랍에서 더 찾자`, '#ccc', 2200); return; }
     if (p.keys) { p.slots += p.keys; p.keys = 0; S.key(); G.gen.slotsM.forEach((m, i) => m.material.color.set(i < p.slots ? 0xffd23a : 0x401010)); toast(`🔑 발전기에 열쇠를 꽂았다 (${p.slots}/4)`, '#ffd966'); }
     if (p.slots < 4) return toast(`⚡ 열쇠 구멍이 4개… (${p.slots}/4) 서랍에서 더 찾자`, '#ccc', 2200);
     startGen();
   }
   else if (q.type === 'exit') {
     if (!G.genOn) return toast('🔌 전기가 안 들어온다…\n⚡ 발전기에 열쇠 4개를 꽂아 먼저 돌려야 한다', '#ff9a3d', 2800);
+    if (CO && G.elevOpen) return toast('🛗 문이 열려 있다 — 초록 «탑승» 칸에 모두 모이면 출발!', '#7bd389', 2400);
     openPad();
   }
 }
-function enterCab(q) { const p = G.p; p.hide = G.cabs.indexOf(q); p.hideFrom = { x: p.x, z: p.z }; p.hideT = G.t; q.hinge.rotation.y = 0; p.peek = 0; p.peekP = 0; q.stared = 0; q.seenHide = (G.bosses || [{ b: G.b }]).some(({ b }) => (b.mode === 'chase' && G.t - b.lastSeen < 1.5) || (Math.hypot(b.x - p.x, b.z - p.z) < 9 && los(b.x, b.z, p.x, p.z) && (facingDot(b, p) > 0.1 || Math.hypot(b.x - p.x, b.z - p.z) < 4))); q.passAt = -99; S.creak(); $('slit').classList.add('on'); toast(q.seenHide ? '🗄️ 숨는 걸 봤을지도… 숨죽여!' : '🗄️ 캐비닛 안 — 틈으로 밖을 살펴보자', q.seenHide ? '#ff9a3d' : '#ccc', 1800); }
+function enterCab(q) { const p = G.p; p.hide = G.cabs.indexOf(q); p.hideFrom = { x: p.x, z: p.z }; p.hideT = G.t; q.hinge.rotation.y = 0; p.peek = 0; p.peekP = 0; q.stared = 0; q.seenHide = (G.bosses || [{ b: G.b }]).some(({ b }) => (b.mode === 'chase' && G.t - b.lastSeen < 1.5) || (Math.hypot(b.x - p.x, b.z - p.z) < 9 && los(b.x, b.z, p.x, p.z) && (facingDot(b, p) > 0.1 || Math.hypot(b.x - p.x, b.z - p.z) < 4))); q.passAt = -99; S.creak(); $('slit').classList.add('on'); toast(q.seenHide ? '🗄️ 숨는 걸 봤을지도… 숨죽여!' : '🗄️ 캐비닛 안 — 틈으로 밖을 살펴보자', q.seenHide ? '#ff9a3d' : '#ccc', 1800); if (CO && !CO.host) coSend({ t: 'hide', c: p.hide, s: q.seenHide ? 1 : 0 }); }
 function leaveCab() { const p = G.p, q = G.cabs[p.hide]; p.hide = -1; p.leftAt = G.t; q.hinge.rotation.y = 0; p.x = q.cx + q.face[0] * 0.95; p.z = q.cz + q.face[1] * 0.95; S.creak(); $('slit').classList.remove('on'); }
 function openPad() { G.pad = ''; $('padv').textContent = '____'; $('pad').classList.remove('hide'); if (!G.p.codeFound) toast('비밀번호를 모른다… 찍어볼까?', '#ff9a3d'); }
 function padKey(e) {
@@ -831,7 +853,7 @@ function padKey(e) {
   if (e.code === 'Backspace') G.pad = G.pad.slice(0, -1);
   $('padv').textContent = (G.pad + '____').slice(0, 4);
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && G.pad.length === 4) {
-    if (G.pad === G.code) { $('pad').classList.add('hide'); G.pad = null; S.ding(); startFinale(); }
+    if (G.pad === G.code) { $('pad').classList.add('hide'); G.pad = null; S.ding(); if (CO) coSend({ t: 'pass' }); else startFinale(); }
     else { S.wrong(); G.pad = ''; $('padv').textContent = '____'; toast('❌ 틀림! 대표님이 들었다!', '#ff4f4f'); alertBoss(G.p.x, G.p.z); }
   }
 }
@@ -839,7 +861,7 @@ function padKey(e) {
 function useFlashbang() {
   const p = G.p, b = G.b; if (!p.it.fb) return; p.it.fb--; S.flashbang(); whiteFlash();
   const d = Math.hypot(b.x - p.x, b.z - p.z), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dot = ((b.x - p.x) * fx + (b.z - p.z) * fz) / (d || 1);
-  if (d < 14 && dot > 0.6 && los(p.x, p.z, b.x, b.z)) { b.stun = 5; toast('💥 대표님 기절! (5초)', '#ffd966'); } else toast('💥 …빗나갔다', '#aaa');
+  if (d < 14 && dot > 0.6 && los(p.x, p.z, b.x, b.z)) { b.stun = 5; if (CO && !CO.host) coSend({ t: 'stun', bi: G.bosses.findIndex(o => o.b === b) }); toast('💥 대표님 기절! (5초)', '#ffd966'); } else toast('💥 …빗나갔다', '#aaa');
 }
 const navKey = () => { const p = G.p; let best = null, bd = 1e9; for (const q of G.drawers) if (q.k === 'key' && !q.open) { const d = Math.hypot(q.cx - p.x, q.cz - p.z); if (d < bd) { bd = d; best = q; } } return best; };
 function useFlare() {   // E = 🧭 내비: 12초 동안 제일 가까운(직선 거리) 남은 열쇠 서랍 방향·거리 표시 + 그 서랍이 노랗게 깜빡
@@ -864,8 +886,8 @@ function useDecoy() {
 function whiteFlash() { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:5;pointer-events:none;transition:opacity 1.2s'; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => (f.style.opacity = 0))); setTimeout(() => f.remove(), 1300); }
 
 // ───────── 대표님 AI
-function makeNoise(x, z, r, force) { if (G.bosses && !makeNoise.in) { makeNoise.in = 1; const keep = G.b; for (const o of G.bosses) { G.b = o.b; makeNoise(x, z, r, force); } G.b = keep; makeNoise.in = 0; return; } const b = G.b; if (b.mode === 'chase' && !force) return; if (Math.hypot(b.x - x, b.z - z) <= r) { b.mode = 'noise'; b.tgt = [cell(x), cell(z)]; b.path = []; b.repath = 0; b.noiseUntil = G.t + 9; } }
-function alertBoss(x, z) { const b = G.b; b.mode = 'chase'; b.lastSeen = G.t; b.seenX = x; b.seenZ = z; b.path = []; b.repath = 0; }
+function makeNoise(x, z, r, force) { if (CO && !CO.host) return coSend({ t: 'noise', x: r2(x), z: r2(z), r, force: force ? 1 : 0 }); if (G.bosses && !makeNoise.in) { makeNoise.in = 1; const keep = G.b; for (const o of G.bosses) { G.b = o.b; makeNoise(x, z, r, force); } G.b = keep; makeNoise.in = 0; return; } const b = G.b; if (b.mode === 'chase' && !force) return; if (Math.hypot(b.x - x, b.z - z) <= r) { b.mode = 'noise'; b.tgt = [cell(x), cell(z)]; b.path = []; b.repath = 0; b.noiseUntil = G.t + 9; } }
+function alertBoss(x, z) { if (CO && !CO.host) return coSend({ t: 'alert', x: r2(x), z: r2(z) }); const b = G.b; b.mode = 'chase'; b.lastSeen = G.t; b.seenX = x; b.seenZ = z; b.path = []; b.repath = 0; }
 function pathTo(b, tx, ty) {
   const g = G.map, sx = cell(b.x), sy = cell(b.z), d = bfs(g, tx, ty, (x, y) => G.safe.has(y * W + x));
   if (d[sy][sx] < 0) return [];
@@ -881,9 +903,9 @@ function bossTick(dt) {
   B.group.rotation.z = 0;
   const d = Math.hypot(b.x - p.x, b.z - p.z), hidden = p.hide >= 0, safe = inSafe(p.x, p.z);
   // 시야: 손전등 켬 16 · (시험용 lit) 14 · 그냥 어둠 7.9 · 정전 중 2.2 (어두운 데서 불 끄고 있으면 옆을 지나쳐도 못 봄)
-  const vr = (p.flash ? 16 : G.lit > 0 ? 14 : G.dark > 0 ? 2.2 : 7.9) * DF.vis;   // 평소(손전등 끔) 보통 7.5m = 2.5칸
+  const vr = (p.flash ? 16 : G.lit > 0 ? 14 : G.dark > 0 ? 2.2 : 7.9) * DF.vis * CO_VIS;   // 평소(손전등 끔) 보통 7.5m = 2.5칸
   const sees = !hidden && !safe && b.mode !== 'inspect' && b.mode !== 'guard' && G.t - (p.leftAt || 0) > 1.0 && d < vr && los(b.x, b.z, p.x, p.z) && (b.mode === 'chase' || d < Math.min(vr, 3) || facingDot(b, p) > 0.25);
-  if (sees) { if (b.mode !== 'chase') { tone(150, 0.5, 'sawtooth', 0.06, 90); shout('도망가세요!!', '#ff1f1f', 2200, '"' + pickR(LINES) + '" — 캐비닛에 숨거나 흰 선 안으로!'); } b.mode = 'chase'; b.lastSeen = G.t; b.seenX = p.x; b.seenZ = p.z; }
+  if (sees) { if (b.mode !== 'chase') { if (CO && G.p.remote) coAlarm(G.p); tone(150, 0.5, 'sawtooth', 0.06, 90); shout('도망가세요!!', '#ff1f1f', 2200, '"' + pickR(LINES) + '" — 캐비닛에 숨거나 흰 선 안으로!'); } b.mode = 'chase'; b.lastSeen = G.t; b.seenX = p.x; b.seenZ = p.z; }
   else if (b.mode === 'chase' && (G.t - b.lastSeen > 5 || safe)) { b.mode = 'search'; b.tgt = [cell(b.seenX), cell(b.seenZ)]; b.path = []; b.repath = 0; b.searchUntil = G.t + 8; }
   if (!hidden && !safe && b.mode !== 'chase') { const run = p.running; if (run && d < 10) makeNoise(p.x, p.z, 10); }
   // 캐비닛 열어 보기(진행 중)
@@ -891,19 +913,19 @@ function bossTick(dt) {
   if (b.mode === 'guard') return guardTick(dt, d);
   // 숨는 걸 봤으면 → 무조건 그 캐비닛 앞으로 와서 틈을 들여다봄 (여는 건 낮은 확률)
   if (hidden && !G.fin && b.mode !== 'guard' && b.mode !== 'hunt') { const q = G.cabs[p.hide]; if (q.seenHide && !q.stared) { q.stared = 1; q.passAt = G.t;
-    b.prevMode = 'search'; b.mode = 'inspect'; b.insp = { q, t0: -1, stare: rr(2.6, 3.6), open: rnd() < 0.2 * DF.insp }; b.path = []; return; } }
+    b.prevMode = 'search'; b.mode = 'inspect'; b.insp = { q, t0: -1, stare: rr(2.6, 3.6), open: rnd() < 0.2 * DF.insp * CO_INS }; b.path = []; return; } }
   // 지나가다 근처 캐비닛을 확률로 들여다봄(대부분 열어 봄)
   if (b.mode !== 'chase' && b.mode !== 'hunt') for (const q of G.cabs) {
     if (G.t - q.passAt < 20) continue; const dq = Math.hypot(q.cx - b.x, q.cz - b.z); if (dq > 2.6) continue;
     q.passAt = G.t; const mine = G.cabs[p.hide] === q;
-    const pr = (b.mode === 'search' || b.mode === 'noise' ? 0.45 : 0.18) * DF.insp;
+    const pr = (b.mode === 'search' || b.mode === 'noise' ? 0.45 : 0.18) * DF.insp * CO_INS;
     if (rnd() < pr) { b.prevMode = b.mode === 'look' ? 'patrol' : b.mode; b.mode = 'inspect'; b.insp = { q, t0: -1, stare: mine ? rr(1.2, 2.0) : 0.4, open: true }; b.path = []; return; }
   }
   // 두리번거리기
   if (b.mode === 'look') {
     if (G.t > b.lookUntil) { if (b.afterLook === 'hallInspect') { b.prevMode = 'guard'; b.mode = 'inspect'; b.insp = { q: pickHallCab(), t0: -1 }; return; } b.mode = b.afterLook || 'patrol'; b.path = []; b.repath = 0; }
     else { b.yaw = b.lookBase + Math.sin((G.t - b.lookT0) * 1.5) * 1.3; B.group.rotation.y = lerpAngle(B.group.rotation.y, b.yaw, Math.min(1, dt * 5)); B.update(dt, 0, 'idle', G.t); B.head.rotation.y = Math.sin((G.t - b.lookT0) * 2.3) * 0.7;
-      if (!hidden && !safe && d < 0.95 && b.stun <= 0) caught(pickR(LINES)); return; }
+      if (!hidden && !safe && d < 0.95 && b.stun <= 0) bossCatch(pickR(LINES)); return; }
   }
   B.head.rotation.y = 0;
   // 목표 정하기
@@ -920,7 +942,7 @@ function bossTick(dt) {
     if (b.mode === 'patrol' && !b.path.length) { if (rnd() < 0.35) startLook(b, rr(2, 3.5), 'patrol'); else { const [tx, ty] = randomFloor(); b.path = pathTo(b, tx, ty); } }
   }
   const kf = 1 + 0.06 * Math.min(4, p.keys + p.slots);   // 열쇠 하나 찾을 때마다 6%씩 빨라짐 → 4개면 달려도 겨우 비슷
-  const sp = (b.mode === 'chase' || b.mode === 'hunt' ? B_CHASE : b.mode === 'patrol' ? B_PATROL : B_SEARCH) * kf;
+  const sp = (b.mode === 'chase' || b.mode === 'hunt' ? B_CHASE : b.mode === 'patrol' ? B_PATROL : B_SEARCH) * kf * CO_SP;
   let tx, tz;
   if (b.mode === 'chase' && d < CS * 1.1 && los(b.x, b.z, p.x, p.z) && !safe) { tx = p.x; tz = p.z; }
   else if (b.path.length) { tx = cc(b.path[0][0]); tz = cc(b.path[0][1]); if (Math.hypot(tx - b.x, tz - b.z) < 0.25) { b.path.shift(); } }
@@ -934,7 +956,7 @@ function bossTick(dt) {
   B.update(dt, moved, b.mode === 'chase' ? 'chase' : 'walk', G.t);
   // 발소리 (거리·방향)
   if (moved) { b.stepT -= dt; if (b.stepT <= 0) { b.stepT = b.mode === 'chase' || b.mode === 'hunt' ? 0.3 : 0.5; if (d < 24) S.step(clamp(0.35 / (1 + d * 0.35), 0.01, 0.3), panOf(b.x, b.z)); } }
-  if (!hidden && !safe && d < 0.95 && b.stun <= 0) caught(pickR(LINES));
+  if (!hidden && !safe && d < 0.95 && b.stun <= 0) bossCatch(pickR(LINES));
 }
 function startLook(b, dur, after) { b.mode = 'look'; b.lookT0 = G.t; b.lookUntil = G.t + dur; b.lookBase = b.yaw; b.afterLook = after; b.path = []; tone(90, 0.6, 'sine', 0.05, 70, panOf(b.x, b.z)); }
 function inspectTick(dt, d) {
@@ -958,7 +980,7 @@ function inspectTick(dt, d) {
       const open = u < 0.15 ? 0 : u < 0.5 ? (u - 0.15) / 0.35 : u < 1.6 ? 1 : Math.max(0, 1 - (u - 1.6) / 0.3);
       q.hinge.rotation.y = -open * 1.8;
       if (u > 0.15 && !I.snd) { I.snd = 1; S.creak(panOf(q.cx, q.cz)); }
-      if (u > 0.5 && mine) { q.hinge.rotation.y = -1.8; return caught('여기 있었네?'); }
+      if (u > 0.5 && mine) { q.hinge.rotation.y = -1.8; return bossCatch('여기 있었네?'); }
       if (u > 1.9) { q.hinge.rotation.y = 0; S.thud(0.15, panOf(q.cx, q.cz)); b.mode = b.prevMode || 'patrol'; if (b.mode === 'inspect') b.mode = 'patrol'; b.path = []; b.repath = 0; b.insp = null; }
     }
   }
@@ -975,10 +997,10 @@ sizeScare();
 function caught(line, final = false, after) { if (G.pad != null) { G.pad = null; $('pad').classList.add('hide'); }
   if (G.scareT > 0) return;
   toast('', '#fff', 1); $('slit').classList.remove('on');
-  const cB = G.boss, cb = G.b;
+  const cB = G.boss, cb = G.b; G.scareBoss = cB;
   G.scareT = SCARE; G.scareLine = line; G.scareAfter = after || (() => {
     const p = G.p; p.lives--;
-    if (p.lives <= 0) return endGame(false, '대표님한테 잡혔다… 오늘은 야근 확정');
+    if (p.lives <= 0) return CO ? coDie() : endGame(false, '대표님한테 잡혔다… 오늘은 야근 확정');
     if (p.hide >= 0) { p.hide = -1; $('slit').classList.remove('on'); }
     for (const q of G.cabs) q.hinge.rotation.y = 0; Object.assign(p, { x: cc(2), z: cc(2) }); const [bx, by] = randomFloor();
     G.world.add(cB.group); Object.assign(cb, { x: cc(bx), z: cc(by), mode: 'patrol', path: [], pause: 4, insp: null });
@@ -1430,7 +1452,7 @@ function chaseTick(dt) {
 }
 
 // ───────── 플레이어 이동
-let shakeK = 0; const shake = v => (shakeK = Math.max(shakeK, v));
+let shakeK = 0; const shake = v => (MUTE ? 0 : (shakeK = Math.max(shakeK, v)));
 // ───────── 📱 모바일: 왼쪽 조이스틱 이동 · 오른쪽 끌어서 시점 · 버튼(🖐 행동 🏃 달리기 🔦 💥 🧭 📱 ⏸)
 if (MOBILE) {
   const tc = document.createElement('div'); tc.id = 'touch'; tc.innerHTML = `<div id="joy"><i></i></div>
@@ -1486,10 +1508,13 @@ function moveP(dt, chase) {
 function runBlocked(x, z) { if (x < PR - 3 || z < -RW / 2 + PR || z > RW / 2 - PR) return true; for (const o of G.ob) if (!o.broken && x + PR > o.x0 && x - PR < o.x1 && z + PR > o.z0 && z - PR < o.z1) return true; return false; }
 
 // ───────── 정전·조명
-function lightTick(dt) {
-  if (G.lit > 0) G.lit -= dt;
+function darkSched(dt) {
   if (G.dark > 0) { if (!G.fin) G.dark -= dt; if (G.dark <= 0) { G.darkNext = G.t + rr(35, 55); toast('💡 불이 들어왔다', '#ccc', 1200); } }
   else if (G.t > G.darkNext) { G.dark = rr(7, 10); S.thud(0.3); toast('⚡ 정전!', '#ff9a3d', 1400); }
+}
+function lightTick(dt) {
+  if (G.lit > 0) G.lit -= dt;
+  if (!CO) darkSched(dt);
   const flick = G.dark > 0 ? 0 : (Math.random() < 0.01 ? 0.3 : 1);
   // 손전등 끄면 눈이 어둠에 적응 → 형체는 희미하게 보임. 정전이면 거의 깜깜(그래도 윤곽은)
   G.eye = clamp((G.eye || 0) + (G.p.flash ? -dt * 2 : dt / 1.5), 0, 1);
@@ -1508,17 +1533,259 @@ function endGame(win, why) {
   $('endT').textContent = win ? '탈출 성공! 🎉' : '패배 💀'; $('endT').style.color = win ? '#7bd389' : '#ff4f4f';
   const used = TIME_LIMIT - G.timeLeft; $('endS').textContent = `${why}\n(${(used / 60) | 0}분 ${(used % 60) | 0}초)`; $('endS').style.whiteSpace = 'pre-line';
   $('end').classList.remove('hide'); $('big').textContent = ''; $('red').style.opacity = 0;
+  if (CO) coEnd(win);
 }
+
+// ───────── 협동 (PC · 2~4명) — 방장이 대표님 AI·공유 상태(서랍·열쇠·발전기·엘리베이터·시간·정전)를 계산, 나머지는 자기 위치만 보냄
+const CO_QC = ['🔑 열쇠 여기!', '🆘 도와줘!', '👔 대표님 온다!', '🛗 엘베로 와!'];
+const coDummy = { id: 'dummy', dummy: true, remote: true, x: cc(2), z: cc(2), hide: -1, flash: false, running: false, leftAt: 0, keys: 0, slots: 0 };
+const r2 = v => Math.round((v || 0) * 100) / 100;
+const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const coSend = m => { if (!CO || !CO.net) return; if (CO.host) coHostMsg(m, CO.me); else CO.net.send(m); };
+const coBcast = m => { if (!CO.host) return; CO.net.bcast(m); coApply(m); };   // 방장: 모두에게 + 나도 적용
+const coName = id => (CO.ps[id] && CO.ps[id].name) || '동료';
+const coPlayers = () => Object.values(CO.ps).filter(P => !P.gone);
+const coInMaze = P => P.id === CO.me ? G.area === 'maze' && G.phase === 'play' : !P.gone && P.px.area === 'maze' && P.px.ph === 'play';
+function coMyState() { const p = G.p; return { x: r2(p.x), z: r2(p.z), y: r2(p.y), yaw: +(p.yaw || 0).toFixed(3), pitch: +(p.pitch || 0).toFixed(3), hide: p.dead ? -1 : p.hide, flash: p.flash ? 1 : 0, area: G.area, ph: G.phase, dead: p.dead ? 1 : 0, lives: p.lives, run: p.running ? 1 : 0 }; }
+function coopInit() {
+  for (const pl of CO.players) { const id = 'p' + pl.slot; CO.ps[id] = { id, slot: pl.slot, name: pl.name, st: null, gone: id !== CO.me, px: { id, remote: true, x: cc(2), z: cc(2), hide: -1, flash: false, running: false, leftAt: 0, keys: 0, slots: 0, lives: DF.lives } }; }
+  if (!CO.ps[CO.me]) CO.ps[CO.me] = { id: CO.me, slot: CO.slot, name: CO.name };
+  Object.assign(CO.ps[CO.me], { px: G.p, gone: false });
+  for (const P of Object.values(CO.ps)) if (P.id !== CO.me) P.av = coAvatar(P);   // 조명 수가 바뀌면 셰이더를 다시 만들어 끊기므로 처음에 다 만들어 둠
+  for (const o of G.bosses) { const u = o.B.update.bind(o.B); o.B.update = (dt, sp, an, t) => { o.an = an; return u(dt, sp, an, t); }; o.ic = -1; }
+  const h = document.createElement('div'); h.id = 'cohud'; document.body.appendChild(h); CO.hud = h;
+  const qc = document.createElement('div'); qc.id = 'coqc'; qc.className = 'hide'; qc.innerHTML = CO_QC.map((s, i) => `<div><b>${i + 1}</b>${s}</div>`).join('') + '<small>T 닫기</small>'; document.body.appendChild(qc); CO.qc = qc;
+  CO.net = connectGame(CO, coOnMsg, coOnPeer);
+  // 탭이 뒤로 가도(알트탭) 방장 계산·내 위치 보내기가 멈추지 않게 — 워커 타이머
+  try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); let lt = performance.now();
+    wk.onmessage = () => { const now = performance.now(), dt = Math.min(0.1, (now - lt) / 1000); lt = now; if (document.hidden) { G.t += dt; coopTick(dt); } }; } catch {}
+}
+function coOnPeer(kind, id, m) {
+  if (kind === 'join') { let P = CO.ps[id]; if (!P) { P = CO.ps[id] = { id, slot: +id.slice(1), name: cleanName(m && m.name) || '동료', st: null, px: { id, remote: true, x: cc(2), z: cc(2), hide: -1, leftAt: 0, keys: 0, slots: 0 } }; }
+    P.gone = false; toast(`👥 ${P.name} 연결됨`, '#9fe0b0', 1600); CO.net.send(id, { t: 'sync', dr: G.drawers.map((q, i) => q.netOpen ? i : -1).filter(i => i >= 0), keys: G.p.keys, slots: G.p.slots, code: G.codeShared ? 1 : 0, gen: G.genOn ? 1 : 0, elev: G.elevOpen ? 1 : 0, dep: G.departed ? 1 : 0, res: CO.res }); }
+  if (kind === 'leave') { const P = CO.ps[id]; if (P) P.gone = true; toast(`👋 ${coName(id)} 나감`, '#ff9a3d', 2000); }
+  if (kind === 'up' && !CO.host) toast('👥 방장과 연결됨', '#9fe0b0', 1400);
+  if (kind === 'down' && G.phase !== 'end') endGame(false, '방장과 연결이 끊겼어요');
+  if (kind === 'fail') toast('⚠️ 방장에게 연결하지 못했어요 — 회사·학교 네트워크는 막혀 있을 수 있어요', '#ff6b6b', 6000);
+}
+function coOnMsg(m, from) { if (CO.host) return coHostMsg(m, from); if (m.t === 'w') return coWorld(m); coApply(m); }
+// 방장: 받은 요청 처리(내 것도 여기로)
+function coHostMsg(m, from) {
+  const P = CO.ps[from]; if (!P) return;
+  switch (m.t) {
+    case 's': { if (from === CO.me) return; const px = P.px; if (px.hide >= 0 && m.hide < 0) px.leftAt = G.t;
+      Object.assign(px, { x: m.x, z: m.z, y: m.y, yaw: m.yaw, hide: m.hide, flash: !!m.flash, running: !!m.run, area: m.area, ph: m.ph, dead: !!m.dead, lives: m.lives }); P.st = m; return; }
+    case 'noise': return makeNoise(m.x, m.z, m.r, m.force);
+    case 'alert': { const o = coNearestBoss(m.x, m.z); if (o) { const kb = G.b; G.b = o.b; alertBoss(m.x, m.z); G.b = kb; o.tid = from; } return; }
+    case 'stun': { const o = G.bosses[m.bi]; if (o) o.b.stun = 5; return; }
+    case 'hide': { const q = G.cabs[m.c]; if (q) { q.seenHide = !!m.s; q.stared = 0; q.passAt = -99; } return; }
+    case 'drawer': { const q = G.drawers[m.i]; if (!q || q.netOpen) return; q.netOpen = 1; if (q.k === 'key') G.p.keys++; if (q.k === 'code') G.codeShared = 1;
+      return coBcast({ t: 'drawer', i: m.i, by: from, keys: G.p.keys, slots: G.p.slots, key: q.k === 'key' ? 1 : 0, code: q.k === 'code' ? 1 : 0 }); }
+    case 'gen': { if (G.genOn) return; if (G.p.keys) { G.p.slots += G.p.keys; G.p.keys = 0; } return coBcast({ t: 'keys', by: from, keys: G.p.keys, slots: G.p.slots, gen: G.p.slots >= 4 ? 1 : 0 }); }
+    case 'pass': if (G.genOn && !G.elevOpen) coBcast({ t: 'elev', by: from }); return;
+    case 'res': CO.res[from] = m.r; return coBcast({ t: 'res', res: CO.res });
+    case 'qc': return coBcast({ t: 'qc', by: from, i: m.i | 0 });
+  }
+}
+// 모두: 방장이 알린 일 적용
+function coApply(m) {
+  const p = G.p, mine = m.by === CO.me;
+  switch (m.t) {
+    case 'drawer': { const q = G.drawers[m.i]; if (q && !q.open) { q.open = true; if (q.item) q.pickT = G.t; } p.keys = m.keys; p.slots = m.slots;
+      if (m.key && !mine) toast(`🔑 ${coName(m.by)}님이 열쇠 발견! (${p.keys + p.slots}/4)`, '#ffd966', 2200);
+      if (m.code && !p.codeFound) { p.codeFound = true; if (!mine) toast(`📝 ${coName(m.by)}님이 비밀번호 발견 → ${G.code}`, '#ffd966', 3800); }
+      return; }
+    case 'keys': p.keys = m.keys; p.slots = m.slots; G.gen.slotsM.forEach((mm, i) => mm.material.color.set(i < p.slots ? 0xffd23a : 0x401010));
+      if (m.gen) { if (!G.genOn) startGen(); }
+      else { if (mine) S.key(); toast((mine ? '🔑 발전기에 열쇠를 꽂았다' : `🔑 ${coName(m.by)}님이 발전기에 열쇠를 꽂았다`) + ` (${p.slots}/4)` + (p.slots < 4 ? ' — 서랍에서 더 찾자' : ''), '#ffd966', 2400); }
+      return;
+    case 'elev': return coOpenElev(m.by);
+    case 'depart': return coDepart();
+    case 'caught': { if (G.scareT > 0 || p.dead || G.phase !== 'play' || G.area !== 'maze') return; const o = G.bosses[m.bi] || G.bosses[0]; G.b = o.b; G.boss = o.B; return caught(m.line); }
+    case 'alarm': if (!p.dead && G.area === 'maze') { tone(150, 0.5, 'sawtooth', 0.06, 90); shout('도망가세요!!', '#ff1f1f', 2200, '"' + m.line + '" — 캐비닛에 숨거나 흰 선 안으로!'); } return;
+    case 'over': CO.over = 1; if (G.phase !== 'end') endGame(false, m.why); return;
+    case 'res': CO.res = m.res || {}; return coResRender();
+    case 'qc': { const P = CO.ps[m.by]; toast(`💬 ${coName(m.by)}: ${CO_QC[m.i] || ''}`, COLORS[P ? P.slot : 0], 2600); tone(1180, 0.08, 'triangle', 0.04); return; }
+    case 'sync': for (const i of m.dr || []) { const q = G.drawers[i]; if (q && !q.open) { q.open = true; if (q.item) q.item.visible = false; } }
+      p.keys = m.keys; p.slots = m.slots; G.gen.slotsM.forEach((mm, i) => mm.material.color.set(i < p.slots ? 0xffd23a : 0x401010));
+      if (m.code) p.codeFound = true; if (m.gen && !G.genOn) startGen(); if (m.elev && !G.elevOpen) coOpenElev(); CO.res = m.res || {}; if (m.dep) coDepart(); return;
+  }
+}
+// 나 아닌 사람: 방장이 보낸 세계 상태
+function coWorld(m) {
+  CO.wb = m.b; CO.board = m.bd || null; G.timeLeft = m.tl;
+  if (G.area === 'maze' && G.phase === 'play' && !G.genOn) { if (m.dk > 0 && !(G.dark > 0)) { S.thud(0.3); toast('⚡ 정전!', '#ff9a3d', 1400); } else if (!(m.dk > 0) && G.dark > 0) toast('💡 불이 들어왔다', '#ccc', 1200); }
+  G.dark = m.dk || 0;
+  for (const [id, s] of Object.entries(m.ps || {})) { if (id === CO.me) continue; const P = CO.ps[id]; if (!P) continue; P.st = s; P.gone = false; }
+  for (const P of Object.values(CO.ps)) if (P.id !== CO.me && !(P.id in (m.ps || {}))) P.gone = true;
+}
+function coWorldMsg() {
+  const ps = {}; for (const P of Object.values(CO.ps)) if (P.st && (P.id === CO.me || !P.gone)) ps[P.id] = P.st;
+  return { t: 'w', tl: Math.round(G.timeLeft * 10) / 10, dk: G.dark > 0 ? +G.dark.toFixed(1) : 0, bd: CO.board || null, ps,
+    b: G.bosses.map(o => { const b = o.b, I = b.mode === 'inspect' && b.insp ? b.insp : null, ic = I ? G.cabs.indexOf(I.q) : -1;
+      return [r2(b.x), r2(b.z), +(b.yaw || 0).toFixed(3), r2(b.speed), o.an || 'idle', b.mode, b.stun > 0 ? +b.stun.toFixed(1) : 0, o.B.group.visible ? 1 : 0, ic, ic >= 0 ? r2(G.cabs[ic].hinge.rotation.y) : 0]; }) };
+}
+function coNearestBoss(x, z) { let r = null, bd = 1e9; for (const o of G.bosses) { const d = Math.hypot(o.b.x - x, o.b.z - z); if (d < bd) { bd = d; r = o; } } return r; }
+function coNearest() { const o = coNearestBoss(G.p.x, G.p.z); if (o) { G.b = o.b; G.boss = o.B; } }
+// 방장: 대표님마다 «주변 사람»(쫓던 사람 유지, 아니면 가장 가까운 사람)을 기준으로 원래 AI를 돌림
+function coHostSim(dt) {
+  if (G.departed || CO.over) return;
+  const L = coPlayers(), live = L.filter(P => !P.px.dead), inMaze = live.filter(coInMaze);
+  if (inMaze.length) { G.timeLeft -= dt; if (G.timeLeft <= 0) return coOver('출근 시간이 됐다… 다 같이 밤샘 확정'); if (!G.genOn) { MUTE = G.area !== 'maze'; darkSched(dt); MUTE = false; } }
+  if (L.length && !live.length) return coOver('모두 잡혔다… 오늘은 다 같이 야근 확정');
+  const me = G.p, team = { keys: me.keys, slots: me.slots }, valid = P => coInMaze(P) && !P.px.dead && !(P.px.inv > G.t);
+  for (const o of G.bosses) {
+    if (G.scareT > 0 && o.B === G.scareBoss) continue;
+    o.B.group.visible = true;
+    let T = o.tid && (o.b.mode === 'chase' || o.b.mode === 'inspect') ? L.find(P => P.id === o.tid && valid(P)) : null;
+    if (!T) { let bd = 1e9; for (const P of L) if (valid(P)) { const d = Math.hypot(P.px.x - o.b.x, P.px.z - o.b.z); if (d < bd) { bd = d; T = P; } } }
+    const tp = T ? T.px : coDummy; o.tid = T ? T.id : null; o.local = tp === me;
+    if (tp !== me) Object.assign(tp, team);
+    G.b = o.b; G.boss = o.B; G.p = tp; MUTE = tp !== me;
+    try { bossTick(dt); } finally { G.p = me; MUTE = false; }
+  }
+  for (const P of L) { const px = P.px; if (!valid(P) || !px.running || px.hide >= 0 || inSafe(px.x, px.z)) continue; P.nT = (P.nT || 0) - dt; if (P.nT <= 0) { P.nT = 0.3; makeNoise(px.x, px.z, 10); } }   // 대상이 아닌 사람 뛰는 소리도 들림
+  coNearest();
+  if (G.elevOpen) { const e = G.exit, ins = live.filter(P => coInMaze(P) && P.px.hide < 0 && cell(P.px.x) === e.x && cell(P.px.z) === e.y);
+    CO.board = [ins.length, live.length];
+    if (live.length && ins.length === live.length) { CO.boardT += dt; if (CO.boardT > 1.5) coBcast({ t: 'depart' }); } else CO.boardT = 0; }
+}
+function coOver(why) { if (CO.over) return; CO.over = 1; coBcast({ t: 'over', why }); }
+// 대표님한테 잡힘(방장 계산): 다른 사람이면 그 사람 화면에서 점프스케어
+function bossCatch(line) { if (G.p.remote) { if (!G.p.dummy) coCatchRemote(G.p, line); return; } caught(line); }
+function coCatchRemote(tp, line) {
+  const bi = G.bosses.findIndex(o => o.b === G.b); CO.net.send(tp.id, { t: 'caught', line, bi }); tp.inv = G.t + 5;
+  const [bx, by] = randomFloor(); Object.assign(G.b, { x: cc(bx), z: cc(by), mode: 'patrol', path: [], pause: 4, insp: null }); G.boss.group.position.set(G.b.x, 0, G.b.z);
+  for (const q of G.cabs) q.hinge.rotation.y = 0;
+}
+function coAlarm(tp) { if (!tp.dummy) CO.net.send(tp.id, { t: 'alarm', line: pickR(LINES) }); }
+// 나 아닌 사람: 대표님은 받은 대로 보여 줌
+function coClientBosses(dt) {
+  if (!CO.wb || G.departed) return;
+  G.bosses.forEach((o, i) => {
+    const s = CO.wb[i]; if (!s) return; const [x, z, yaw, sp, an, mode, stun, vis, ic, ih] = s, b = o.b;
+    if (ic !== o.ic) { if (o.ic >= 0 && G.cabs[o.ic]) G.cabs[o.ic].hinge.rotation.y = 0; o.ic = ic; o.said = 0; }
+    if (ic >= 0 && G.cabs[ic]) { G.cabs[ic].hinge.rotation.y = ih;
+      if (G.p.hide === ic && an === 'stare') { G.heartT = (G.heartT || 0) - dt; if (G.heartT <= 0) { G.heartT = 0.42; S.heart(0.28); } if (!o.said) { o.said = 1; tone(110, 0.4, 'sawtooth', 0.03, 80); toast('"…거기 누구 있나?"', '#ff9a3d', 1500); } } }
+    if (G.scareT > 0 && o.B === G.scareBoss) return;
+    const k = Math.hypot(x - b.x, z - b.z) > 3 ? 1 : Math.min(1, dt * 10);
+    b.x = lerp(b.x, x, k); b.z = lerp(b.z, z, k); b.yaw = yaw; b.mode = mode; b.stun = stun; b.speed = sp;
+    const B = o.B; B.group.visible = !!vis; B.group.position.set(b.x, 0, b.z); B.group.rotation.y = lerpAngle(B.group.rotation.y, yaw, Math.min(1, dt * 8)); B.group.rotation.z = stun > 0 ? Math.sin(G.t * 6) * 0.05 : 0;
+    B.update(dt, sp, an || 'idle', G.t);
+  });
+  coNearest();
+}
+function coSteps(dt) {   // 내 화면 기준이 아닌 대표님 발소리
+  if (G.area !== 'maze' || G.phase !== 'play' || G.departed) return;
+  for (const o of G.bosses) { if (o.local || !o.B.group.visible) continue; const b = o.b; if (!(b.speed > 0)) continue;
+    const d = Math.hypot(b.x - G.p.x, b.z - G.p.z); o.stT = (o.stT || 0) - dt; if (o.stT <= 0) { o.stT = b.mode === 'chase' || b.mode === 'hunt' ? 0.3 : 0.5; if (d < 24) S.step(clamp(0.35 / (1 + d * 0.35), 0.01, 0.3), panOf(b.x, b.z)); } }
+}
+// 동료 모습: 색 몸통 + 이름표(벽 너머로도 보임) + 손전등 빛
+function coAvatar(P) {
+  const g = new THREE.Group(), col = new THREE.Color(COLORS[P.slot] || '#ffffff');
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.72, 4, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, emissive: col, emissiveIntensity: 0.12 })); body.position.y = 0.95; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe8c4a0, roughness: 0.8 })); head.position.y = 1.58; g.add(head);
+  const lt = new THREE.SpotLight(0xf4f6ff, 0, 18, 0.45, 0.55, 1.4), tg = new THREE.Object3D(); lt.position.set(0.2, 1.45, -0.25); tg.position.set(0.2, 1.3, -5); lt.target = tg; g.add(lt, tg);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(256, 64, c => { c.font = '900 34px "Malgun Gothic"'; c.textAlign = 'center'; c.lineWidth = 7; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(P.name, 128, 45); c.fillStyle = COLORS[P.slot] || '#fff'; c.fillText(P.name, 128, 45); }), depthTest: false, transparent: true }));
+  tag.scale.set(1.2, 0.3, 1); tag.position.y = 2.1; tag.renderOrder = 9; g.add(tag);
+  g.position.set(0, -50, 0); scene.add(g); body.visible = head.visible = tag.visible = false;
+  return { g, body, head, lt, tg, tag, t: 0, on: 0 };
+}
+function coAvatars(dt) {
+  for (const P of Object.values(CO.ps)) {
+    const A = P.av; if (!A) continue; const s = P.st;
+    const show = !!s && !P.gone && !s.dead && s.hide < 0 && s.ph === 'play' && G.phase === 'play' && s.area === G.area && (G.area === 'maze' || G.area === 'intro') && !G.departed && !(G.p.dead && CO.spec === P.id);
+    A.body.visible = A.head.visible = A.tag.visible = show; A.lt.intensity = show && s.flash ? 28 : 0;
+    if (!show) { A.on = 0; continue; }
+    const k = A.on ? Math.min(1, dt * 12) : 1; A.on = 1; const g = A.g, ox = g.position.x, oz = g.position.z;
+    g.position.set(lerp(ox, s.x, k), lerp(g.position.y, s.y || 0, k), lerp(oz, s.z, k)); g.rotation.y = lerpAngle(g.rotation.y, s.yaw, k);
+    const mv = Math.hypot(g.position.x - ox, g.position.z - oz) / Math.max(dt, 1e-3); A.t += dt * Math.min(mv, 6) * 2.4;
+    A.body.position.y = 0.95 + Math.abs(Math.sin(A.t)) * 0.05; A.head.position.y = A.body.position.y + 0.63; A.body.rotation.z = Math.sin(A.t) * 0.06;
+    A.tg.position.set(0.2, 1.45 + Math.tan(clamp(s.pitch || 0, -1.2, 1.2)) * 5, -5);
+  }
+}
+function coMini(mg, u) {
+  for (const P of Object.values(CO.ps)) { const s = P.st; if (P.id === CO.me || !s || P.gone || s.dead || s.area !== 'maze' || s.ph !== 'play') continue;
+    mg.fillStyle = COLORS[P.slot] || '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 1.5; mg.beginPath(); mg.arc(s.x / CS * u, s.z / CS * u, u * 0.42, 0, 7); mg.fill(); mg.stroke(); }
+}
+function coHud() {
+  const show = G.phase === 'play' || G.phase === 'end'; CO.hud.style.display = show ? 'flex' : 'none'; if (!show) return;
+  const rows = Object.values(CO.ps).sort((a, b) => a.slot - b.slot).map(P => {
+    const me = P.id === CO.me, s = me ? coMyState() : P.st, r = CO.res[P.id]; let t;
+    if (!me && P.gone) t = '<span class="off">연결 안 됨</span>'; else if (r === 'win') t = '🎉 탈출'; else if (r === 'lose') t = '💀 잡힘'; else if (!s) t = '…'; else if (s.dead) t = '👻 관전';
+    else if (s.ph === 'elev' || s.ph === 'room' || s.ph === 'chase') t = '🏃 탈출 중'; else if (s.ph !== 'play') t = '🎬 시작 전'; else if (s.area === 'intro') t = '🏢 1층'; else if (s.hide >= 0) t = '🗄️ 숨음'; else t = '❤️'.repeat(Math.max(0, s.lives));
+    return `<div><i style="background:${COLORS[P.slot]}"></i><b>${escH(P.name)}${me ? ' (나)' : ''}</b><span>${t}</span></div>`;
+  }).join('');
+  CO.hud.innerHTML = rows + (G.elevOpen && CO.board && !G.departed ? `<div class="bd">🛗 탑승 ${CO.board[0]}/${CO.board[1]}</div>` : '') + (G.phase === 'play' && G.area === 'maze' ? '<div class="tip">T 빠른 말</div>' : '');
+}
+// 엘리베이터: 비밀번호를 풀면 문 앞 칸이 «탑승» 칸 — 대표님은 못 들어옴, 살아 있는 사람이 모두 모이면 출발
+function coOpenElev(by) {
+  if (G.elevOpen) return; G.elevOpen = 1; const e = G.exit; G.safe.add(e.y * W + e.x);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), new THREE.MeshBasicMaterial({ map: ctex(256, 256, c => { c.fillStyle = 'rgba(40,255,110,.22)'; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(120,255,160,.95)'; c.lineWidth = 12; c.strokeRect(8, 8, 240, 240); c.fillStyle = '#c8ffd8'; c.font = '900 64px "Malgun Gothic"'; c.textAlign = 'center'; c.fillText('탑승', 128, 152); }), transparent: true, depthWrite: false }));
+  pl.rotation.x = -Math.PI / 2; pl.rotation.z = Math.atan2(-e.dx, -e.dy); pl.position.set(cc(e.x), 0.02, cc(e.y)); G.world.add(pl);
+  if (G.exitLight) { G.exitLight.color.set(0x5dff8a); G.exitLight.intensity = 9; }
+  if (CO.host) for (const o of G.bosses) if (cell(o.b.x) === e.x && cell(o.b.z) === e.y) {
+    const nx = e.x - e.dx, ny = e.y - e.dy, ok = G.map[ny] && G.map[ny][nx] === 0 && !G.safe.has(ny * W + nx), [fx, fy] = ok ? [nx, ny] : randomFloor();
+    Object.assign(o.b, { x: cc(fx), z: cc(fy), path: [], mode: 'search', searchUntil: G.t + 4, tgt: [fx, fy], insp: null }); }
+  S.ding(); if (!G.p.dead) shout('🛗 엘리베이터 문이 열렸다!', '#7bd389', 4000, (by && by !== CO.me ? coName(by) + '님이 비밀번호를 풀었다 · ' : '') + '모두 초록 «탑승» 칸에 모이면 출발 — 대표님은 못 들어온다');
+}
+function coDepart() {
+  if (G.departed) return; G.departed = 1;
+  for (const P of Object.values(CO.ps)) if (P.av) { P.av.body.visible = P.av.head.visible = P.av.tag.visible = false; P.av.lt.intensity = 0; }
+  if (G.phase === 'end') return;
+  if (G.p.dead || G.phase !== 'play') { endGame(false, '동료들이 엘리베이터를 탔다…\n결과를 기다리는 중'); $('endT').textContent = '👻 관전 끝'; $('endT').style.color = '#aaa'; return; }
+  if (G.pad != null) { G.pad = null; $('pad').classList.add('hide'); }
+  if (G.p.hide >= 0) leaveCab();
+  startFinale();
+}
+// 목숨을 다 쓰면 관전
+function coDie() {
+  const p = G.p; p.dead = true; p.lives = 0; p.hide = -1; $('slit').classList.remove('on'); coSend({ t: 'res', r: 'dead' });
+  toast('💀 목숨을 다 썼다…\n👻 관전 모드 — Space: 다른 동료 보기', '#ff6b6b', 4200); CO.spec = null; coSpecNext(true);
+}
+const coSpecCands = () => Object.values(CO.ps).filter(P => P.id !== CO.me && !P.gone && P.st && !P.st.dead && P.st.ph === 'play');
+function coSpecNext(quiet) { const L = coSpecCands(); if (!L.length) { CO.spec = null; return; } const i = L.findIndex(P => P.id === CO.spec); CO.spec = L[(i + 1) % L.length].id; if (!quiet) toast(`👻 관전: ${coName(CO.spec)}`, COLORS[CO.ps[CO.spec].slot], 1400); }
+function coSpecFollow() {
+  let P = CO.ps[CO.spec]; if (!P || P.gone || !P.st || P.st.dead || P.st.ph !== 'play') { coSpecNext(true); P = CO.ps[CO.spec]; } if (!P) return;
+  const s = P.st, p = G.p;
+  if (s.area !== G.area && (s.area === 'maze' || s.area === 'intro')) { G.area = s.area; G.world.visible = s.area === 'maze'; G.intro.visible = s.area === 'intro'; }
+  Object.assign(p, { x: s.x, z: s.z, y: s.y, yaw: s.yaw, pitch: s.pitch, hide: s.hide, flash: !!s.flash });
+}
+const coCabTaken = i => Object.values(CO.ps).some(P => P.id !== CO.me && !P.gone && P.st && !P.st.dead && P.st.ph === 'play' && P.st.hide === i);
+function coEnd(win) {
+  if (CO.ended) return; CO.ended = 1;
+  if (!G.p.dead && !CO.over && G.phase === 'end') coSend({ t: 'res', r: win ? 'win' : 'lose' });
+  let box = $('coRes'); if (!box) { box = document.createElement('div'); box.id = 'coRes'; $('endS').after(box); }
+  $('againBtn').textContent = CO.host ? '👥 같은 방으로 다시 (R)' : '👥 방으로 돌아가기 (R)'; coResRender();
+}
+function coResRender() {
+  const box = $('coRes'); if (!box) return; const L = Object.values(CO.ps).sort((a, b) => a.slot - b.slot);
+  const lab = { win: '🎉 탈출!', lose: '💀 잡힘', dead: '💀 목숨 0' }, done = L.filter(P => CO.res[P.id]).length, w = L.filter(P => CO.res[P.id] === 'win').length;
+  box.innerHTML = L.map(P => `<div><i style="background:${COLORS[P.slot]}"></i>${escH(P.name)} — ${lab[CO.res[P.id]] || (CO.over ? '💀' : '⏳ 진행 중')}</div>`).join('') + (done === L.length || CO.over ? `<div class="sum">👥 ${L.length}명 중 ${w}명 퇴근 성공!</div>` : '');
+}
+function coToLobby() { location.href = location.pathname + '?coop=lobby' + (TEST ? '&test' : ''); }
+function coopTick(dt) {
+  if (!CO.net) return;
+  CO.sendT -= dt; if (CO.sendT <= 0) { CO.sendT = 1 / 15; const s = coMyState(); if (CO.host) CO.ps[CO.me].st = s; else CO.net.send({ t: 's', ...s }); }
+  if (G.p.dead && G.phase === 'play') coSpecFollow();
+  if (CO.host) { coHostSim(dt); CO.wT -= dt; if (CO.wT <= 0) { CO.wT = 1 / 12; CO.net.bcast(coWorldMsg()); } }
+  else coClientBosses(dt);
+  coAvatars(dt); coSteps(dt);
+  CO.hudT = (CO.hudT || 0) - dt; if (CO.hudT <= 0) { CO.hudT = 0.25; coHud(); }
+}
+window.__co = CO;
 
 // ───────── 메인 루프
 build(); buildIntro(); G.area = 'menu'; hud();
+if (CO) coopInit();
 let last = performance.now(), hudT = 0;
 let stepping = false, MS = null;
 function frame(now) {
   if (!stepping) requestAnimationFrame(frame);
   const dt = stepping ? 0.05 : Math.min(0.05, (now - last) / 1000); last = now;
-  if (G.paused || (window.__freeze && !stepping)) { if (window.__cam) { const c = window.__cam; cam.position.set(...c.p); cam.lookAt(...c.l); } renderer.render(scene, cam); return; }   // __freeze = 시험 캡처 중 실시간 진행 멈춤
+  if ((G.paused && !CO) || (window.__freeze && !stepping)) { if (window.__cam) { const c = window.__cam; cam.position.set(...c.p); cam.lookAt(...c.l); } renderer.render(scene, cam); return; }   // __freeze = 시험 캡처 중 실시간 진행 멈춤
   G.t += dt;
+  if (CO) coopTick(dt);
   const p = G.p;
   if (G.scareT > 0) {
     G.scareT -= dt; scareTick(dt); $('prompt').style.display = 'none'; obj.style.display = 'none'; arrow.style.display = 'none'; renderer.render(scene, cam);
@@ -1527,8 +1794,8 @@ function frame(now) {
   }
   if (G.phase === 'play') {
     const inMaze = G.area === 'maze';
-    if (inMaze) { G.timeLeft -= dt; if (G.timeLeft <= 0) return endGame(false, '출근 시간이 됐다… 밤샘 확정'); }
-    if (p.hide < 0 && G.pad == null && G.area !== 'down') moveP(dt, false); else p.running = false;
+    if (inMaze && !CO) { G.timeLeft -= dt; if (G.timeLeft <= 0) return endGame(false, '출근 시간이 됐다… 밤샘 확정'); }
+    if (p.hide < 0 && G.pad == null && G.area !== 'down' && !p.dead) moveP(dt, false); else p.running = false;
     // 계단: 높이 + 중간에서 1층 ↔ 지하 바꿔 타기
     { const fr = G.area === 'intro' ? SI : SM, on = (G.area === 'intro' || G.area === 'maze') && inShaft(fr, p.x, p.z, 0.2);
       p.y = on ? fr.base + stairH(p.x - fr.ox) : 0;
@@ -1536,7 +1803,7 @@ function frame(now) {
         if (!G.wentDown) { G.wentDown = 1; G.b.pause = 6; toast('지하 1층, 불 꺼진 사무실\n어딘가에서 대표님 발소리가 들린다…', '#ddd', 3500); } }
       else if (on && G.area === 'maze' && p.x - SM.ox < SMID - 0.3 && !G.fin) { G.area = 'intro'; p.x += SI.ox - SM.ox; p.z += SI.oz - SM.oz; p.y = SI.base + stairH(p.x - SI.ox); G.intro.visible = true; G.world.visible = false; toast('1층 내 자리 — SAFE', '#9fe0b0', 1400); }
       G.stairK = on ? clamp((p.x - fr.ox) / SL, 0, 1) : null; }
-    if (inMaze) { tickBosses(dt); lightTick(dt); if (G.fin) finaleTick(dt); } else { hemi.intensity = 0.5; flash.intensity = G.p.flash ? 20 : 0; scene.fog.density = 0.02; }
+    if (inMaze) { if (!CO) tickBosses(dt); lightTick(dt); if (G.fin) finaleTick(dt); } else { hemi.intensity = 0.5; flash.intensity = G.p.flash ? 20 : 0; scene.fog.density = 0.02; }
     if (G.stairK != null) { hemi.intensity = lerp(0.45, 0.12, G.stairK); scene.fog.density = lerp(0.02, 0.06, G.stairK); }
     if (G.genHum) G.genHum.gain.setTargetAtTime(inMaze ? clamp(0.07 / (1 + Math.hypot(G.gen.cx - p.x, G.gen.cz - p.z) * 0.3), 0, 0.07) : 0, AC.currentTime, 0.2);
     // 미끼 울림
@@ -1558,8 +1825,8 @@ function frame(now) {
     for (const cq of G.cabs) cq.hinge.visible = !(p.hide >= 0 && G.cabs[p.hide] === cq && Math.abs(cq.hinge.rotation.y) < 0.05);
     if (p.hide >= 0) { const q = G.cabs[p.hide]; const br = Math.sin(G.t * 1.6) * 0.004; cam.position.set(q.cx + q.face[0] * 0.28, 1.72 + br, q.cz + q.face[1] * 0.28); cam.rotation.set(p.peekP || 0, Math.atan2(-q.face[0], -q.face[1]) + (p.peek || 0), 0, 'YXZ'); flash.intensity = 0; }
     else { cam.position.set(p.x, 1.62 + (p.y || 0) + Math.sin(p.bob) * 0.045, p.z); cam.rotation.set(p.pitch, p.yaw, 0); }
-    const q = p.hide < 0 ? facingProp() : null;
-    $('prompt').style.display = q || p.hide >= 0 ? 'block' : 'none';
+    const q = p.hide < 0 && !p.dead ? facingProp() : null;
+    $('prompt').style.display = !p.dead && (q || p.hide >= 0) ? 'block' : 'none';
     $('prompt').textContent = mk(p.hide >= 0 ? 'Space 나오기' : q ? (q.type === 'drawer' ? 'Space 서랍 열기' : q.type === 'cab' ? 'Space 캐비닛에 숨기' : q.type === 'stair' ? (G.fin && (G.fin.stage === 'escape' || G.fin.open) ? 'Space 비상계단으로!' : '🔒 비상계단 (잠김)') : q.type === 'down' ? 'Space 계단으로 지하 1층 내려가기' : q.type === 'board' ? 'Space 공지 읽기' : q.type === 'keys' ? 'Space 조작법 보기' : q.type === 'gen' ? (G.genOn ? '⚡ 발전기 가동 중' : p.keys ? `Space 발전기에 열쇠 꽂기 (${p.slots + p.keys}/4)` : `⚡ 발전기 — 열쇠 구멍 ${p.slots}/4`) : G.genOn ? 'Space 엘리베이터 (비밀번호)' : '🔌 엘리베이터 — 전기 없음 (발전기 먼저)') : '');
     // 열린 서랍 움직임
     for (const dq of G.drawers) if (dq.open && dq.dr.position.z < 0.62) dq.dr.position.z += dt * 1.5;

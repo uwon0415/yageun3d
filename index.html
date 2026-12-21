@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://uwon0415.github.io/yageun3d/og.png">
 <script>/* 카톡 안에서 열면 기본 브라우저로 넘김(카톡 띠 없이) */(function(){var u=navigator.userAgent;if(/KAKAOTALK/i.test(u)&&location.search.indexOf('nokakao')<0){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);}})();</script>
 <title>공포의 야근탈출 3D</title>
-<link rel="stylesheet" href="style.css?v=12211700">
+<link rel="stylesheet" href="style.css?v=12212000">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
@@ -51,12 +51,26 @@
       <p class="tip">헤드폰 권장 — 발소리 방향이 들려요</p>
     </div>
     <div id="mDiff" class="mb hide">
-      <h2>난이도</h2>
+      <h2>난이도 (싱글)</h2>
       <button data-d="easy" class="d e">쉬움<small>대표님 느림 · 목숨 5 · 아이템 많음 · 엘베 옆 캐비닛 4개</small></button>
       <button data-d="normal" class="d n">보통<small>기본 · 목숨 3</small></button>
       <button data-d="hard" class="d h">어려움<small>👔👔 대표님 두 명 · 더 빠르고 눈치 빠름</small></button>
       <button data-d="vhard" class="d v">매우 어려움<small>👔👔 대표님 두 명 · 목숨 2 · 아이템 적음 · 마지막까지 두 명</small></button>
+      <button data-back="mMode" class="g">← 뒤로</button>
+    </div>
+    <div id="mMode" class="mb hide"><h2>어떻게 할까요?</h2>
+      <button id="soloBtn" class="d n">🙋 싱글플레이<small>혼자서 탈출</small></button>
+      <button id="coopBtn" class="d e">👥 멀티플레이 (협동)<small>PC · 2~4명 · 방 코드로 친구와 같이</small></button>
       <button data-back="mMain" class="g">← 뒤로</button>
+    </div>
+    <div id="mCoop" class="mb hide"><h2>👥 협동 (PC · 2~4명)</h2>
+      <div id="cpJoin"><label class="cpl">내 이름<input id="cpName" maxlength="8" autocomplete="off"></label>
+        <button id="cpCreate">방 만들기</button>
+        <div class="cprow"><input id="cpCode" maxlength="4" placeholder="방 코드 4자리" inputmode="numeric" autocomplete="off"><button id="cpJoinBtn">참가</button></div></div>
+      <div id="cpRoom" class="hide"><div class="cpcode">방 코드<b id="cpCodeV"></b></div><ul id="cpList"></ul><div id="cpDiff"></div><button id="cpStart">▶ 시작</button></div>
+      <p id="cpMsg" class="sub"></p>
+      <ul class="cphelp"><li>목숨은 각자 · 다 쓰면 관전</li><li>열쇠·비밀번호·발전기는 같이 씀</li><li>엘리베이터 앞 초록 칸엔 대표님 못 들어옴 — 모두 모이면 출발</li><li>사람이 많을수록 대표님이 조금 더 빠르고 눈치 빠름</li></ul>
+      <button id="cpBack" class="g">← 뒤로</button>
     </div>
     <div id="mGo" class="mb hide"><h2 id="goT"></h2><button id="goBtn">▶ 출근(?) 시작</button><button data-back="mDiff" class="g">난이도 다시 고르기</button></div>
     <div id="mSet" class="mb hide"><h2>설정</h2><div id="setRows"></div><button id="setReset" class="g">기본값으로</button><button data-back="set" class="g">← 뒤로</button></div>
@@ -66,7 +80,8 @@
 </div>
 <div id="tapStart"><div><b>공포의 야근탈출 3D</b><p>🔊 화면을 클릭(터치)하면 시작합니다</p><small>소리를 켜 주세요 · 헤드폰 권장</small></div></div>
 <div id="end" class="ov hide"><div class="menubox"><h1 id="endT"></h1><p id="endS"></p><button id="againBtn">다시 하기 (R)</button></div></div>
-<script type="module" src="game.js?v=12211700"></script>
+<script src="lib/peerjs.min.js"></script>
+<script type="module" src="game.js?v=12212000"></script>
 <div id="boss" class="hide"><div class="xl-top"><b>📗 2026_4분기_매출정리_최종_진짜최종.xlsx</b><span>— Excel</span></div><div class="xl-bar">파일 &nbsp; 홈 &nbsp; 삽입 &nbsp; 페이지 레이아웃 &nbsp; 수식 &nbsp; 데이터 &nbsp; 검토 &nbsp; 보기</div><div class="xl-fx">fx &nbsp; =SUM(C2:C40)</div><table id="xlT"></table><div class="xl-st">준비 &nbsp; &nbsp; 평균: 4,812 &nbsp; 개수: 312 &nbsp; 합계: 1,501,344</div></div>
 </body>
 </html>
