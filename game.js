@@ -164,7 +164,7 @@ function noise(d, v = 0.1, lp = 1200, pan = 0, hp = 0) {
   let node = s.connect(f); if (hp) { const h = a.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp; node = node.connect(h); } node.connect(g).connect(out(pan)); s.start();
 }
 // 대표님 접근 테마: 가까워질수록 불협화음 현 소리가 커지고 높아짐, 추격이면 빠른 박동(둥둥) 추가 — 배경음 볼륨을 따름
-const BT = { on: false };
+const BT = { on: false }; window.__bt = BT;
 function startBossTheme() {
   const a = AC; if (BT.on) return; BT.on = true;
   BT.g = a.createGain(); BT.g.gain.value = 0; BT.f = a.createBiquadFilter(); BT.f.type = 'lowpass'; BT.f.frequency.value = 400; BT.f.Q.value = 4;
@@ -195,7 +195,8 @@ function clusterSwell(t, chase, k) {
     strNote(t, NT(13), 3, 0.07 * loud, { bright: 600, trem: 8, dry: 1 }); BT.n = t + rr2(1.6, 3); }
 }
 function bossThemeTick(dt, d, chase) {
-  if (!AC || !BT.on) return; gameBgmDuck(chase || d < 8);
+  if (!AC) return; if (!BT.on) { try { startBossTheme(); } catch { return; } }   // 핫픽스 12/21: 테마를 켜는 호출이 빠져 있어 대표님이 와도 음악이 안 났음
+  gameBgmDuck(chase || d < 8);
   const k = d < 18 ? Math.pow(1 - d / 18, 1.6) : 0, now = AC.currentTime;   // 0(멀리) → 1(바로 옆)
   const vol = (chase ? 0.02 + 0.04 * k : 0.04 * k);   // 깔리는 웅웅은 작게(주인공은 클러스터)
   BT.g.gain.setTargetAtTime(vol, now, 0.25);
@@ -1848,8 +1849,8 @@ let last = performance.now(), hudT = 0;
 let stepping = false, MS = null;
 function frame(now) {
   if (!stepping) requestAnimationFrame(frame);
-  const dt = stepping ? 0.05 : Math.min(0.05, (now - last) / 1000); last = now;
-  if ((G.paused && !CO) || (window.__freeze && !stepping)) { if (window.__cam) { const c = window.__cam; cam.position.set(...c.p); cam.lookAt(...c.l); } renderer.render(scene, cam); return; }   // __freeze = 시험 캡처 중 실시간 진행 멈춤
+  const dt = stepping ? (window.__sdt || 0.05) : Math.min(0.05, (now - last) / 1000); last = now;
+  if ((G.paused && !CO) || (window.__freeze && !stepping)) { if (window.__cam) { const c = window.__cam; cam.position.set(...c.p); cam.lookAt(...c.l); } if (G.phase === 'menu' && MS) renderer.render(MS.scene, MS.cam); else renderer.render(scene, cam); return; }   // __freeze = 시험 캡처 중 실시간 진행 멈춤
   G.t += dt;
   if (CO) { CO.lastFrame = performance.now(); coopTick(dt); }
   const p = G.p;
@@ -1926,11 +1927,14 @@ function frame(now) {
   renderer.render(scene, cam);
 }
 requestAnimationFrame(frame);
-window.__dbg = { startPick, startChase, caught, choose, enterCab: q => enterCab(q), startFinale, goDown, startGen, startRoom, endStory, rEnter: q => rEnter(q) };
+window.__dbg = { startStory, startPick, startChase, caught, choose, enterCab: q => enterCab(q), startFinale, goDown, startGen, startRoom, endStory, rEnter: q => rEnter(q) };
 
 // 시험용: 그림 없이 게임 시간을 sec 초 진행
 window.__run = (sec) => { const r = renderer.render; renderer.render = () => {}; stepping = true; try { for (let i = 0; i < sec / 0.05; i++) frame(performance.now()); } finally { stepping = false; renderer.render = r; } return G.t; };
 window.__K = K;
+// 영상 캡처용: dt 초만큼 한 프레임 진행하고 그림(예고편 30fps = 1/30)
+window.__step = (dt) => { window.__sdt = dt; stepping = true; try { frame(performance.now()); } finally { stepping = false; window.__sdt = 0; } return G.t; };
+window.__ms = () => MS; window.__noise = (x, z) => makeNoise(x, z, 99, true); window.__los = los; window.__isWall = (x, z) => isWall(x, z);
 
 // 시험용: 추격전 자동 달리기(다음 장애물의 빈틈을 향해 W+Shift)
 window.__bot = (sec) => {
