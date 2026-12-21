@@ -286,3 +286,10 @@ body.mobile #skipBtn small{display:none}
 #coRes{margin:10px 0 0;font:700 18px 'Malgun Gothic';line-height:1.8;color:#ddd}
 #coRes i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
 #coRes .sum{color:#ffd966;font-size:22px;margin-top:6px}
+/* 협동 채팅 */
+#coLog{position:fixed;left:18px;bottom:200px;width:380px;display:flex;flex-direction:column;gap:3px;font:700 15px 'Malgun Gothic';pointer-events:none;z-index:4}
+#coLog div{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:8px;color:#eee;transition:opacity 1.2s;word-break:break-all;text-shadow:0 1px 2px #000}
+#coLog div b{margin-right:8px}
+#coLog div.old{opacity:0}#coLog.open div.old{opacity:.85}
+#coChat{position:fixed;left:18px;bottom:160px;width:380px;z-index:7}
+#coChat input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:2px solid #4fa3ff;background:rgba(10,12,18,.92);color:#fff;font:700 15px 'Malgun Gothic';outline:none}
