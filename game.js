@@ -164,15 +164,38 @@ function startBossTheme() {
   BT.f.connect(BT.amp).connect(BT.g).connect(bgmG);
   BT.pulseT = 0;
 }
+
+const rr2 = (a, b) => a + Math.random() * (b - a), pick2 = a => a[(Math.random() * a.length) | 0], NT = n => 55 * Math.pow(2, n / 12);
+function btRev() { if (BT.rev) return BT.rev; const a = AC, c = a.createConvolver(), n = (a.sampleRate * 3.5) | 0, b = a.createBuffer(2, n, a.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } c.buffer = b; const g = a.createGain(); g.gain.value = 0.6; c.connect(g).connect(bgmG); BT.rev = c; return c; }
+// 현악 한 음 = 톱니파 3개(살짝 어긋남) + 비브라토 + (떨림) → 필터 → 잔향
+function strNote(t, f, dur, v, o = {}) {
+  const a = AC, g = a.createGain(), bp = a.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = o.bright || 2600; bp.Q.value = 0.7;
+  const att = o.att ?? dur * 0.4, rel = dur * 0.4;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.setValueAtTime(v, t + Math.max(att, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  let outN = g; if (o.trem) { const tg = a.createGain(), lf = a.createOscillator(), ld = a.createGain(); lf.frequency.value = o.trem; ld.gain.value = 0.5; tg.gain.value = 0.5; lf.connect(ld).connect(tg.gain); lf.start(t); lf.stop(t + dur + 0.1); g.connect(tg); outN = tg; }
+  outN.connect(o.dry ? bgmG : btRev()); if (!o.dry) { const dg = a.createGain(); dg.gain.value = 0.45; outN.connect(dg).connect(bgmG); }
+  [-7, 0, 6].forEach(c => { const os = a.createOscillator(); os.type = 'sawtooth'; os.frequency.setValueAtTime(f, t); if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + dur); os.detune.value = c + rr2(-3, 3);
+    const vb = a.createOscillator(), vd = a.createGain(); vb.frequency.value = rr2(4.5, 6); vd.gain.value = o.vib ?? 9; vb.connect(vd).connect(os.detune); vb.start(t); vb.stop(t + dur + 0.1); os.connect(bp); os.start(t); os.stop(t + dur + 0.1); });
+  bp.connect(g);
+}
+function clusterSwell(t, chase, k) {
+  const loud = 0.6 + 0.6 * k;
+  if (!chase) { const base = pick2([NT(39), NT(40), NT(42)]); for (let i = 0; i < 4; i++) strNote(t + i * rr2(0.1, 0.6), base * Math.pow(2, i / 12), rr2(5, 8), 0.03 * loud, { to: base * Math.pow(2, (i + rr2(-0.4, 0.4)) / 12), bright: 1800 });
+    if (Math.random() < 0.5) strNote(t + rr2(1, 3), NT(12), rr2(4, 6), 0.06 * loud, { to: NT(11), bright: 500, vib: 4, dry: 1 }); BT.n = t + lerp(8, 3.5, k) * rr2(0.75, 1.1); }
+  else { const base = pick2([NT(51), NT(52), NT(54)]); for (let i = 0; i < 5; i++) strNote(t + i * rr2(0.02, 0.15), base * Math.pow(2, i / 12), rr2(2.2, 3.5), 0.036 * loud, { trem: rr2(9, 14), to: base * Math.pow(2, (i + rr2(0.3, 1.2)) / 12), att: 0.25 });
+    strNote(t, NT(13), 3, 0.07 * loud, { bright: 600, trem: 8, dry: 1 }); BT.n = t + rr2(1.6, 3); }
+}
 function bossThemeTick(dt, d, chase) {
   if (!AC || !BT.on) return; gameBgmDuck(chase || d < 8);
   const k = d < 18 ? Math.pow(1 - d / 18, 1.6) : 0, now = AC.currentTime;   // 0(멀리) → 1(바로 옆)
-  const vol = (chase ? 0.06 + 0.12 * k : 0.14 * k);
+  const vol = (chase ? 0.02 + 0.04 * k : 0.04 * k);   // 깔리는 웅웅은 작게(주인공은 클러스터)
   BT.g.gain.setTargetAtTime(vol, now, 0.25);
   BT.f.frequency.setTargetAtTime(300 + 2200 * k + (chase ? 600 : 0), now, 0.3);
   BT.os.forEach((o, i) => o.detune.setTargetAtTime(k * 60 * (i % 2 ? 1 : -1), now, 0.4));
   BT.trem.frequency.setTargetAtTime(4 + 8 * k + (chase ? 4 : 0), now, 0.3);
-  if (chase) { BT.pulseT -= dt; if (BT.pulseT <= 0) { BT.pulseT = lerp(0.42, 0.26, k); const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, now); o.frequency.exponentialRampToValueAtTime(40, now + 0.18); g.gain.setValueAtTime(0.22 * (0.5 + k), now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22); o.connect(g).connect(bgmG); o.start(now); o.stop(now + 0.25); } }
+  // ⑤-A 불협 클러스터(사용자 선택 12/21): 박자 없이 반음 4~5음이 숨 쉬듯 부풀었다 꺼짐. 가까울수록 자주·크게, 들키면 높고 촘촘 + 떨림
+  if (chase && !BT.wasChase) BT.n = 0; BT.wasChase = chase;
+  if ((chase || k > 0.08) && now >= (BT.n || 0)) clusterSwell(now + 0.05, chase, k);
 }
 function startDrone() { const a = AC, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 60; o2.type = 'sine'; o2.frequency.value = 120;   /* 형광등 웅— */ f.type = 'lowpass'; f.frequency.value = 180; g.gain.value = 0.035; o.connect(f); o2.connect(f); f.connect(g).connect(bgmG); o.start(); o2.start(); startBossTheme(); }
 const S = {
@@ -820,7 +843,7 @@ function useFlashbang() {
 }
 const navKey = () => { const p = G.p; let best = null, bd = 1e9; for (const q of G.drawers) if (q.k === 'key' && !q.open) { const d = Math.hypot(q.cx - p.x, q.cz - p.z); if (d < bd) { bd = d; best = q; } } return best; };
 function useFlare() {   // E = 🧭 내비: 12초 동안 제일 가까운(직선 거리) 남은 열쇠 서랍 방향·거리 표시 + 그 서랍이 노랗게 깜빡
-  const p = G.p; if (!p.it.fl) return; if (!navKey()) return toast('🔑 열쇠는 다 찾았다 → 엘리베이터로!', '#ffd966', 1600);
+  const p = G.p; if (!p.it.fl) return; if (!navKey()) return toast(G.genOn ? '🔑 열쇠는 다 찾았다 → 🛗 엘리베이터로!' : '🔑 열쇠는 다 찾았다 → ⚡ 발전기로!', '#ffd966', 1600);
   p.it.fl--; G.navUntil = G.t + 12; tone(880, 0.08, 'square', 0.03); setTimeout(() => tone(1320, 0.1, 'square', 0.03), 110); toast('🧭 내비 켬 — 가장 가까운 열쇠 방향 (12초)', '#5dff8a', 1600);
 }
 function useDecoy() {
@@ -857,8 +880,8 @@ function bossTick(dt) {
   if (b.stun > 0) { b.stun -= dt; B.update(dt, 0, 'idle', G.t); B.group.rotation.z = Math.sin(G.t * 6) * 0.05; return; }
   B.group.rotation.z = 0;
   const d = Math.hypot(b.x - p.x, b.z - p.z), hidden = p.hide >= 0, safe = inSafe(p.x, p.z);
-  // 시야: 손전등 켬 16 · (시험용 lit) 14 · 그냥 어둠 5 · 정전 중 2.2 (어두운 데서 불 끄고 있으면 옆을 지나쳐도 못 봄)
-  const vr = (p.flash ? 16 : G.lit > 0 ? 14 : G.dark > 0 ? 2.2 : 5) * DF.vis;
+  // 시야: 손전등 켬 16 · (시험용 lit) 14 · 그냥 어둠 7.9 · 정전 중 2.2 (어두운 데서 불 끄고 있으면 옆을 지나쳐도 못 봄)
+  const vr = (p.flash ? 16 : G.lit > 0 ? 14 : G.dark > 0 ? 2.2 : 7.9) * DF.vis;   // 평소(손전등 끔) 보통 7.5m = 2.5칸
   const sees = !hidden && !safe && b.mode !== 'inspect' && b.mode !== 'guard' && G.t - (p.leftAt || 0) > 1.0 && d < vr && los(b.x, b.z, p.x, p.z) && (b.mode === 'chase' || d < Math.min(vr, 3) || facingDot(b, p) > 0.25);
   if (sees) { if (b.mode !== 'chase') { tone(150, 0.5, 'sawtooth', 0.06, 90); shout('도망가세요!!', '#ff1f1f', 2200, '"' + pickR(LINES) + '" — 캐비닛에 숨거나 흰 선 안으로!'); } b.mode = 'chase'; b.lastSeen = G.t; b.seenX = p.x; b.seenZ = p.z; }
   else if (b.mode === 'chase' && (G.t - b.lastSeen > 5 || safe)) { b.mode = 'search'; b.tgt = [cell(b.seenX), cell(b.seenZ)]; b.path = []; b.repath = 0; b.searchUntil = G.t + 8; }
