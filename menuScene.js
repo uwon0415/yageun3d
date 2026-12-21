@@ -39,11 +39,7 @@ export function makeMenuScene() {
   const stoneM = new THREE.MeshStandardMaterial({ map: stoneT, roughness: 0.85 });
   const main = new THREE.Mesh(new THREE.BoxGeometry(W_, H_, D_), [side, side, side, side, glassM, side]); main.position.set(BX, H_ / 2, BZ); S.add(main);
   const col = new THREE.Mesh(new THREE.BoxGeometry(7, H_ + 3, D_ + 1.5), [stoneM, stoneM, stoneM, stoneM, stoneM, stoneM]); col.position.set(BX + W_ / 2 + 2.5, (H_ + 3) / 2, BZ + 0.75); S.add(col);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.2), new THREE.MeshBasicMaterial({ transparent: true, map: tex(256, 284, (g, w, h) => {
-    g.fillStyle = '#1f5fbf'; g.beginPath(); g.arc(w / 2, 52, 34, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.font = '900 30px sans-serif'; g.textAlign = 'center'; g.fillText('야근', w / 2, 63);
-    g.fillStyle = '#f2f4f8'; g.font = '900 58px "Malgun Gothic"'; g.fillText('IT', w / 2, 150); g.font = '900 44px "Malgun Gothic"'; g.fillText('TOWER', w / 2, 205); g.font = '800 30px serif'; g.fillText('Ⅱ', w / 2, 248); }) }));
-  sign.position.set(BX + W_ / 2 + 2.5, H_ - 5, BZ + D_ / 2 + 1.55); S.add(sign);
-  const signL = new THREE.PointLight(0xdde8ff, 25, 9, 1.6); signL.position.set(BX + W_ / 2 + 2.5, H_ - 5, BZ + D_ / 2 + 4); S.add(signL);
+  // (12/21) 건물 간판 마크는 뺌
   // 왼쪽 계단식 테라스(층마다 튀어나온 슬래브)
   for (let r = 0; r < FL; r++) { const y = H_ - (r + 1) * (H_ / FL) + 0.9; const sl = new THREE.Mesh(new THREE.BoxGeometry(3 + (r % 3) * 0.6, 0.35, D_ - 2), side); sl.position.set(BX - W_ / 2 - 1.2, y, BZ); S.add(sl);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, D_ - 2), new THREE.MeshStandardMaterial({ color: 0x5a7072, transparent: true, opacity: 0.6, roughness: 0.2 })); rail.position.set(BX - W_ / 2 - 2.6 - (r % 3) * 0.3, y + 0.6, BZ); S.add(rail); }
@@ -64,7 +60,7 @@ export function makeMenuScene() {
   const gnd = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x0d1014, roughness: 0.35, metalness: 0.3 })); gnd.rotation.x = -Math.PI / 2; S.add(gnd);
   const leaf = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 1 });
   for (let i = 0; i < 26; i++) {
-    const x = Math.random() < 0.5 ? -34 + Math.random() * 18 : 26 + Math.random() * 16, z = -4 - Math.random() * 26, s = 2 + Math.random() * 3.5;
+    const x = Math.random() < 0.5 ? -46 + Math.random() * 16 : 28 + Math.random() * 16, z = -4 - Math.random() * 26, s = 2 + Math.random() * 3.5;
     const t = new THREE.Group(); t.position.set(x, 0, z); S.add(t);
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s / 2, 0.25 * s / 2, s * 1.4), leaf); tr.position.y = s * 0.7; t.add(tr);
     for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s * (0.6 + Math.random() * 0.4), 1), leaf); b.position.set((Math.random() - 0.5) * s, s * 1.5 + Math.random() * s, (Math.random() - 0.5) * s); t.add(b); }
@@ -85,7 +81,7 @@ export function makeMenuScene() {
       fl = Math.max(0, fl - dt * 3.2); amb.intensity = 0.8 + (fl > 0.6 || (fl > 0.2 && fl < 0.35) ? 2.2 : 0);
       wl.intensity = 60 * (0.92 + Math.sin(t * 13) * 0.03 + (Math.random() < 0.01 ? -0.5 : 0));   // 형광등 떨림
       C.aspect = innerWidth / innerHeight; C.updateProjectionMatrix();
-      C.position.set(-10 + Math.sin(t * 0.07) * 2, 2.5 + Math.sin(t * 0.11) * 0.3, 26); C.lookAt(8 + Math.sin(t * 0.05) * 1.2, 24, -26);
+      C.position.set(-15 + Math.sin(t * 0.07) * 1.2, 2.5 + Math.sin(t * 0.11) * 0.3, 15); C.lookAt(-4.5 + Math.sin(t * 0.05) * 0.8, 25, -26);   // 건물 크게·화면 오른쪽(왼쪽은 메뉴)
     },
   };
 }
