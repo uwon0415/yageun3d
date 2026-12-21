@@ -892,16 +892,33 @@ function useDecoy() {
   const p = G.p; if (!p.it.dc) return; p.it.dc--;
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let x = p.x, z = p.z; for (let i = 0; i < 20; i++) { const nx = x + fx * 0.4, nz = z + fz * 0.4; if (isWall(nx, nz)) break; x = nx; z = nz; }
   // 잘 보이게: 폰이 포물선으로 날아가 떨어지고, 파란 불빛·퍼지는 링·벽 너머로도 보이는 📱 표시·미니맵 점
-  const grp = new THREE.Group(); G.world.add(grp);
-  const ph = itemMesh('dc'); ph.scale.setScalar(2.2); grp.add(ph);
-  const lt = new THREE.PointLight(0x55bbff, 4, 5, 1.6); lt.position.y = 0.3; grp.add(lt);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 40), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(128, 128, (c) => { c.fillStyle = 'rgba(20,60,110,.85)'; c.beginPath(); c.arc(64, 64, 58, 0, 7); c.fill(); c.strokeStyle = '#8fd4ff'; c.lineWidth = 6; c.stroke(); c.font = '70px "Segoe UI Emoji"'; c.textAlign = 'center'; c.fillText('📱', 64, 88); }), depthTest: false, transparent: true }));
-  tag.scale.set(0.55, 0.55, 1); tag.position.y = 1.3; tag.renderOrder = 9; grp.add(tag);
+  const { grp, ph, lt, ring, tag } = decoyKit(); lt.intensity = 4; ph.rotation.set(0, 0, 0); ph.position.set(0, 0, 0); ring.scale.setScalar(1); ring.material.opacity = 0.8; tag.material.opacity = 1;
   const from = { x: p.x - Math.sin(p.yaw) * 0.4, z: p.z - Math.cos(p.yaw) * 0.4 };
   grp.position.set(from.x, 1.3, from.z); ring.visible = false; tag.visible = false;
   G.decoy = { x, z, until: G.t + 9.6, mesh: grp, ph, lt, ring, tag, from, t0: G.t, ringT: 0.6, landed: false };
   toast('📱 미끼 폰을 던졌다! 대표님이 소리 쪽으로 간다', '#7bd389', 2200);
+}
+// 조명 수가 바뀌면 three.js 가 모든 재질 셰이더를 다시 만들어 1~2초 멈춤 → 미끼 조명·재질은 게임 시작 때 한 벌 만들어 두고 켜고 끄기만
+function decoyKit() {
+  if (G.dk && G.dk.grp.parent === G.world) return G.dk;
+  const grp = new THREE.Group(); G.world.add(grp);
+  const ph = itemMesh('dc'); ph.scale.setScalar(2.2); grp.add(ph);
+  const lt = new THREE.PointLight(0x55bbff, 0, 5, 1.6); lt.position.y = 0.3; grp.add(lt);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 40), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(128, 128, (c) => { c.fillStyle = 'rgba(20,60,110,.85)'; c.beginPath(); c.arc(64, 64, 58, 0, 7); c.fill(); c.strokeStyle = '#8fd4ff'; c.lineWidth = 6; c.stroke(); c.font = '70px "Segoe UI Emoji"'; c.textAlign = 'center'; c.fillText('📱', 64, 88); }), depthTest: false, transparent: true }));
+  tag.scale.set(0.55, 0.55, 1); tag.position.y = 1.3; tag.renderOrder = 9; grp.add(tag);
+  grp.position.set(0, -60, 0);   // 평소엔 바닥 아래 숨김(보이는 상태 유지 → 셰이더 미리 만들어 둠)
+  return (G.dk = { grp, ph, lt, ring, tag });
+}
+function decoyOff(dc) { dc.lt.intensity = 0; dc.mesh.position.set(0, -60, 0); dc.ring.visible = dc.tag.visible = true; dc.tag.material.opacity = 1; }
+// 게임 시작 때 한 번: 나중에 생길 조명(미끼·내비·점프스케어)을 미리 넣고 셰이더를 미리 만들어 둠
+function prewarm() {
+  if (G.area === 'maze' && G.warmW !== G.world) { G.warmW = G.world; try { renderer.compile(scene, cam); } catch {} }   // 지하에 처음 들어갈 때 한 번 더(1층에선 지하가 숨겨져 있어서)
+  if (G.navLt && G.navLt.parent === scene && G.dk && G.dk.grp.parent === G.world) return;
+  if (!G.navLt || G.navLt.parent !== scene) { G.navLt = G.navLt || new THREE.PointLight(0xffd84a, 0, 3.5, 1.5); scene.add(G.navLt); }
+  G.scareLight = G.scareLight || new THREE.PointLight(0xff2a14, 0, 4, 1.5); scene.add(G.scareLight);
+  if (G.world) decoyKit();
+  try { renderer.compile(scene, cam); } catch {}
 }
 function whiteFlash() { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:5;pointer-events:none;transition:opacity 1.2s'; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => (f.style.opacity = 0))); setTimeout(() => f.remove(), 1300); }
 
@@ -1884,7 +1901,7 @@ function frame(now) {
     if (G.stairK != null) { hemi.intensity = lerp(0.45, 0.12, G.stairK); scene.fog.density = lerp(0.02, 0.06, G.stairK); }
     if (G.genHum) G.genHum.gain.setTargetAtTime(inMaze ? clamp(0.07 / (1 + Math.hypot(G.gen.cx - p.x, G.gen.cz - p.z) * 0.3), 0, 0.07) : 0, AC.currentTime, 0.2);
     // 미끼 울림
-    { const q = G.navUntil > G.t ? navKey() : null; if (!G.navLt) { G.navLt = new THREE.PointLight(0xffd84a, 0, 3.5, 1.5); scene.add(G.navLt); } if (q) { G.navLt.position.set(q.cx + q.face[0] * 0.6, 1.2, q.cz + q.face[1] * 0.6); G.navLt.intensity = 2 + Math.sin(G.t * 8) * 1.5; } else G.navLt.intensity = 0; }
+    { const q = G.navUntil > G.t ? navKey() : null; prewarm(); if (q) { G.navLt.position.set(q.cx + q.face[0] * 0.6, 1.2, q.cz + q.face[1] * 0.6); G.navLt.intensity = 2 + Math.sin(G.t * 8) * 1.5; } else G.navLt.intensity = 0; }
     if (G.decoy) { const dc = G.decoy, u = G.t - dc.t0;
       if (u < 0.55) { const k = u / 0.55; dc.mesh.position.set(lerp(dc.from.x, dc.x, k), 1.3 + Math.sin(k * Math.PI) * 0.9 - 1.28 * k, lerp(dc.from.z, dc.z, k)); dc.ph.rotation.set(k * 9, k * 5, 0); }
       else { if (!dc.landed) { dc.landed = true; dc.mesh.position.set(dc.x, 0, dc.z); dc.ph.rotation.set(0, Math.random() * 6, 0); dc.ring.visible = dc.tag.visible = true; S.thud(0.12, panOf(dc.x, dc.z)); makeNoise(dc.x, dc.z, 99, true); }
@@ -1892,7 +1909,7 @@ function frame(now) {
         dc.ringK = (dc.ringK || 0) + dt; const rk = Math.min(1, dc.ringK / 0.9); dc.ring.scale.setScalar(1 + rk * 5); dc.ring.material.opacity = 0.85 * (1 - rk);
         dc.lt.intensity = 2.5 + Math.sin(G.t * 18) * 1.5; dc.ph.position.x = Math.sin(G.t * 40) * 0.01;   // 진동
         dc.tag.position.y = 1.3 + Math.sin(G.t * 3) * 0.08; dc.tag.material.opacity = dc.until - G.t < 2 ? 0.5 + 0.5 * Math.sin(G.t * 12) : 1; }
-      if (G.t > dc.until) { dc.mesh.removeFromParent(); G.decoy = null; toast('📱 미끼 배터리 끝', '#aaa', 1000); } }
+      if (G.t > dc.until) { decoyOff(dc); G.decoy = null; toast('📱 미끼 배터리 끝', '#aaa', 1000); } }
     // 심장 소리·붉은 테두리
     const d = inMaze ? Math.hypot(G.b.x - p.x, G.b.z - p.z) : 99;
     bossThemeTick(dt, p.hide >= 0 ? d * 0.8 : d, G.b.mode === 'chase' || G.b.mode === 'hunt');
@@ -1941,7 +1958,7 @@ window.__dbg = { startStory, startPick, startChase, caught, choose, enterCab: q 
 
 // 시험용: 그림 없이 게임 시간을 sec 초 진행
 window.__run = (sec) => { const r = renderer.render; renderer.render = () => {}; stepping = true; try { for (let i = 0; i < sec / 0.05; i++) frame(performance.now()); } finally { stepping = false; renderer.render = r; } return G.t; };
-window.__K = K;
+window.__K = K; window.__ren = renderer;
 // 영상 캡처용: dt 초만큼 한 프레임 진행하고 그림(예고편 30fps = 1/30)
 window.__step = (dt) => { window.__sdt = dt; stepping = true; try { frame(performance.now()); } finally { stepping = false; window.__sdt = 0; } return G.t; };
 window.__ms = () => MS; window.__noise = (x, z) => makeNoise(x, z, 99, true); window.__los = los; window.__isWall = (x, z) => isWall(x, z);
