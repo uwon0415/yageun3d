@@ -19,8 +19,8 @@ const CS = 3, WH = 3.1, PR = 0.36;               // 칸 크기, 벽 높이, 플�
 const WALK = 3.3, RUN = 5.6, DRAIN = 4.2, REC = 4.6, REARM = 0.35;   // 달리기 4.2초(체력), 다 쓰면 35% 찰 때까지 못 뜀
 // 난이도: 대표님 속도·눈·캐비닛 확인 확률·아이템·목숨·시간·엘베 옆 캐비닛 수·대표님 수 (어려움부터 대표님 두 명)
 export const DIFFS = {
-  easy:   { mw: 9, mh: 6, name: '쉬움',       lives: 5, time: 15, bp: 1.9, bc: 3.7, bs: 2.5, vis: 0.8,  insp: 0.5,  items: ['fb', 'fl', 'dc', 'fb', 'fl', 'dc', 'fb', 'fl', 'dc'], fb0: 2, hall: 4, bosses: 1, rboss: 1.24, dark: [55, 75] },
-  normal: { mw: 10, mh: 7, name: '보통',       lives: 3, time: 12, bp: 2.15, bc: 4.2, bs: 2.8, vis: 0.95, insp: 0.8, items: ['fb', 'fl', 'dc', 'fb', 'fl', 'dc'], fb0: 1, hall: 3, bosses: 1, rboss: 1.32, dark: [40, 60] },
+  easy:   { mw: 11, mh: 7, name: '쉬움',       lives: 5, time: 15, bp: 1.9, bc: 3.7, bs: 2.5, vis: 0.8,  insp: 0.5,  items: ['fb', 'fl', 'dc', 'fb', 'fl', 'dc', 'fb', 'fl', 'dc'], fb0: 2, hall: 4, bosses: 1, rboss: 1.24, dark: [55, 75] },
+  normal: { mw: 12, mh: 8, name: '보통',       lives: 3, time: 12, bp: 2.15, bc: 4.2, bs: 2.8, vis: 0.95, insp: 0.8, items: ['fb', 'fl', 'dc', 'fb', 'fl', 'dc'], fb0: 1, hall: 3, bosses: 1, rboss: 1.32, dark: [40, 60] },
   hard:   { mw: 12, mh: 8, name: '어려움',     lives: 3, time: 12, bp: 2.2, bc: 4.35, bs: 2.9, vis: 1.0,  insp: 1.0,  items: ['fb', 'fl', 'dc', 'fb', 'dc'], fb0: 1, hall: 3, bosses: 2, boss2Fin: false, rboss: 1.36, dark: [35, 55] },
   vhard:  { mw: 12, mh: 8, name: '매우 어려움', lives: 2, time: 11, bp: 2.3, bc: 4.5, bs: 3.0, vis: 1.1,  insp: 1.15, items: ['fb', 'fl', 'dc', 'dc'], fb0: 1, hall: 3, bosses: 2, boss2Fin: true, rboss: 1.37, dark: [30, 50] },
 };
@@ -120,8 +120,29 @@ function menuBgm(on) {
     const rn = MB.rn, pad = MB.pad; setTimeout(() => { try { rn.stop(); pad.forEach(o => o.stop()); g.disconnect(); } catch {} }, 1700);
   }
 }
-const menuBgmKick = () => { if (G.phase === 'menu' && !TEST) menuBgm(true); };
-addEventListener('pointerdown', menuBgmKick); addEventListener('keydown', menuBgmKick);
+// ───────── 게임 중 BGM: 낮은 단조 패드 + 가끔 먼 피아노 한 음(잔향) — 조용히 깔림, 추격 땐 줄어듦
+const GB = { on: false };
+function gameBgm(on) {
+  const a = ac();
+  if (on) { if (GB.on) return; GB.on = true;
+    const g = a.createGain(); g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(1, a.currentTime + 3); g.connect(bgmG); GB.g = g; GB.duck = a.createGain(); GB.duck.connect(g);
+    GB.pad = [[55, 0.05], [65.4, 0.03], [82.4, 0.025], [110, 0.012]].map(([f, v], i) => { const o = a.createOscillator(), og = a.createGain(), lp = a.createBiquadFilter(); o.type = i % 2 ? 'triangle' : 'sawtooth'; o.frequency.value = f; o.detune.value = (i - 1.5) * 6; lp.type = 'lowpass'; lp.frequency.value = 260; og.gain.value = v; o.connect(lp).connect(og).connect(GB.duck); o.start(); return o; });
+    const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.35; lfo.connect(lg).connect(GB.duck.gain); lfo.start(); GB.lfo = lfo;
+    const dl = a.createDelay(1.5); dl.delayTime.value = 0.9; const fb = a.createGain(); fb.gain.value = 0.45; const dlp = a.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 1500; dl.connect(dlp).connect(fb).connect(dl); dlp.connect(GB.duck);
+    const notes = [57, 60, 64, 63, 57, 56, 59, 52, 53, 57, 60, 62];
+    const tick = () => { if (!GB.on) return; if (!G.paused) { const n = notes[(Math.random() * notes.length) | 0], f = 440 * Math.pow(2, (n - 69) / 12), t0 = a.currentTime + 0.02;
+        for (const [m, v] of [[1, 0.03], [2.01, 0.008], [3.98, 0.003]]) { const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.value = f * m; og.gain.setValueAtTime(0, t0); og.gain.linearRampToValueAtTime(v, t0 + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.5); o.connect(og); og.connect(GB.duck); og.connect(dl); o.start(t0); o.stop(t0 + 3.6); } }
+      GB.t1 = setTimeout(tick, 2600 + Math.random() * 4200); };
+    GB.t1 = setTimeout(tick, 1500);
+  } else { if (!GB.on) return; GB.on = false; clearTimeout(GB.t1); const t = a.currentTime, g = GB.g; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 1.2);
+    const pad = GB.pad, lfo = GB.lfo; setTimeout(() => { try { pad.forEach(o => o.stop()); lfo.stop(); g.disconnect(); } catch {} }, 1400); }
+}
+function gameBgmDuck(chase) { if (GB.on && GB.g) GB.g.gain.setTargetAtTime(chase ? 0.35 : 1, AC.currentTime, 0.6); }
+// 시작 BGM: 브라우저는 클릭 전 소리를 막음 → 열자마자 «화면을 클릭하세요» 첫 화면, 누르는 순간 음악 시작(이미 허용된 브라우저면 바로 재생)
+const menuBgmKick = () => { if (G.phase === 'menu' && !TEST) menuBgm(true); const t = $('tapStart'); if (t) { t.classList.add('off'); setTimeout(() => t.remove(), 600); } };
+addEventListener('pointerdown', menuBgmKick, true); addEventListener('keydown', menuBgmKick, true);
+if (!TEST) { try { const a = ac(); if (a.state === 'running') menuBgmKick(); else { a.resume().then(() => { if (a.state === 'running') menuBgmKick(); }).catch(() => {}); } } catch {} }
+if (TEST) { const t = $('tapStart'); if (t) t.remove(); }
 function out(pan = 0) { const a = ac(); const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); p.connect(master); return p; }
 function tone(f, d, type = 'sine', v = 0.05, f2 = null, pan = 0, delay = 0) {
   const a = ac(), t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
@@ -144,7 +165,7 @@ function startBossTheme() {
   BT.pulseT = 0;
 }
 function bossThemeTick(dt, d, chase) {
-  if (!AC || !BT.on) return;
+  if (!AC || !BT.on) return; gameBgmDuck(chase || d < 8);
   const k = d < 18 ? Math.pow(1 - d / 18, 1.6) : 0, now = AC.currentTime;   // 0(멀리) → 1(바로 옆)
   const vol = (chase ? 0.06 + 0.12 * k : 0.14 * k);
   BT.g.gain.setTargetAtTime(vol, now, 0.25);
@@ -243,6 +264,22 @@ function build() {
     const wd = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => g[y + dy][x + dx] === 1); if (wd) { bd = d0[y][x]; ex = { x, y, dx: wd[0], dy: wd[1] }; }
   }
   G.exit = ex;
+  // 세이프존 2곳 더(시작 포함 총 3곳): 시작·엘리베이터에서 멀고 서로 떨어진 2×2(안 되면 1×2) 빈 칸. 막아도 길이 끊기지 않는 곳만
+  G.safeZones = [[3, 2]];
+  { const dEx0 = bfs(g, ex.x, ex.y), nFloor = blk => { const s0 = bfs(g, ex.x, ex.y, blk); let n = 0; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (s0[y][x] >= 0) n++; return n; };
+    let base = nFloor((a, b) => G.safe.has(b * W + a));
+    const shapes = [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0]], [[0, 0], [0, 1]]];
+    for (let z = 0; z < 2; z++) { let best = null, bs = -1e9;
+      for (const sh of shapes) { if (best && best.cells.length === 4) break;
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const cells = sh.map(([dx, dy]) => [x + dx, y + dy]); if (cells.some(([a, b]) => !g[b] || g[b][a] !== 0 || G.safe.has(b * W + a) || (a === ex.x && b === ex.y) || d0[b][a] < 6 || dEx0[b][a] < 5)) continue;
+          const cx = cells.reduce((s1, c) => s1 + c[0], 0) / cells.length, cy = cells.reduce((s1, c) => s1 + c[1], 0) / cells.length;
+          const md = Math.min(...G.safeZones.map(([a, b]) => Math.hypot(a - cx, b - cy)), Math.hypot(ex.x - cx, ex.y - cy) * 1.4); if (md < 5) continue;
+          const sc0 = md + rnd() * 3; if (sc0 <= bs) continue;
+          const set = new Set(cells.map(([a, b]) => b * W + a)), blk = (a, b) => G.safe.has(b * W + a) || set.has(b * W + a);
+          if (nFloor(blk) < base - set.size) continue;   // 길이 끊기면(대표님이 못 지나감) 안 됨
+          best = { cells, cx, cy }; bs = sc0; } }
+      if (!best) break; for (const [a, b] of best.cells) G.safe.add(b * W + a); base -= best.cells.length; G.safeZones.push([best.cx, best.cy]); } }
   const W3 = new THREE.Group(); scene.add(W3); G.world = W3;
   // 바닥·천장
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W * CS, H * CS), new THREE.MeshStandardMaterial({ map: T.floor, roughness: 0.95 }));
@@ -374,16 +411,18 @@ function build() {
     } }
   { // 비상계단 문 (초록 비상구 표시) — 마지막에만 열림
     const { x, y, dir: [dx, dy] } = G.stair, grp = new THREE.Group(); grp.position.set(cc(x) + dx * (CS / 2 - 0.07), 0, cc(y) + dy * (CS / 2 - 0.07)); grp.rotation.y = Math.atan2(-dx, -dy); W3.add(grp);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.1), new THREE.MeshStandardMaterial({ color: 0x3d5a4a, roughness: 0.6, metalness: 0.3 })); door.position.y = 1.1; grp.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.1), new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.6, metalness: 0.3 })); door.position.y = 1.1; grp.add(door);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.06), handle); bar.position.set(0, 1.05, 0.08); grp.add(bar);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.28), new THREE.MeshBasicMaterial({ map: ctex(140, 56, (c2) => { c2.fillStyle = '#12a150'; c2.fillRect(0, 0, 140, 56); c2.fillStyle = '#fff'; c2.font = '900 22px sans-serif'; c2.textAlign = 'center'; c2.fillText('🏃 비상구', 70, 36); }) }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.28), new THREE.MeshBasicMaterial({ map: ctex(140, 56, (c2) => { c2.fillStyle = '#ff7a1a'; c2.fillRect(0, 0, 140, 56); c2.fillStyle = '#fff'; c2.font = '900 22px sans-serif'; c2.textAlign = 'center'; c2.fillText('🏃 비상계단', 70, 36); }) }));
     sign.position.set(0, 2.55, 0.06); grp.add(sign);
-    const sl = new THREE.PointLight(0x30ff70, 2.5, 5, 2); sl.position.set(0, 2.4, 0.5); grp.add(sl);
+    const sl = new THREE.PointLight(0xff8a2a, 2.5, 5, 2); sl.position.set(0, 2.4, 0.5); grp.add(sl);
     G.stair.cx = cc(x) + dx * (CS / 2 - 0.3); G.stair.cz = cc(y) + dy * (CS / 2 - 0.3); G.stair.light = sl; }
   buildStair(W3, SM, 'top');
   const safeTex = ctex(512, 192, (c) => { c.clearRect(0, 0, 512, 192); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 10; c.strokeRect(8, 8, 496, 176); c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '900 120px "Arial Black", Arial'; c.textAlign = 'center'; c.fillText('SAFE', 256, 140); });
   const safeM = new THREE.MeshBasicMaterial({ map: safeTex, transparent: true, depthWrite: false, opacity: 1 });
   G.safeMat = safeM;
+  for (const [zx, zy] of G.safeZones.slice(1)) { const t = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.98), safeM); t.rotation.x = -Math.PI / 2; t.position.set(zx * CS + CS / 2, 0.016, zy * CS + CS / 2); W3.add(t);
+    const sl2 = new THREE.PointLight(0xf6f8ff, 2.4, 8, 2); sl2.position.set(zx * CS + CS / 2, 2.6, zy * CS + CS / 2); W3.add(sl2); }
   { const t = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.35), safeM); t.rotation.x = -Math.PI / 2; t.position.set(cc(3), 0.015, cc(2)); W3.add(t);
     const t2 = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.9), safeM); t2.rotation.x = -Math.PI / 2; t2.rotation.z = Math.PI / 2; t2.position.set(cc(0) + 0.3, 0.015, cc(1)); W3.add(t2); }
   // 플레이어 시작
@@ -546,7 +585,7 @@ addEventListener('mousemove', e => {
 });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !G.pad) pause(true); });
 renderer.domElement.addEventListener('click', () => { if ((G.phase === 'play' || G.phase === 'chase') && !locked && !TEST && !MOBILE) renderer.domElement.requestPointerLock(); });
-function startGame() { ac(); menuBgm(false); if (MOBILE) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch {} } localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
+function startGame() { ac(); menuBgm(false); if (!TEST) setTimeout(() => gameBgm(true), 1200); if (MOBILE) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch {} } localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); toast(`밤 11시 47분. 대표님이 아직 안 가셨다.\n지금 탈출하지 못하면 영영 갇혀서 소재를 뽑아야 한다…`, '#fff', 5000); }
 
 // ───────── 메뉴: 게임 시작(난이도) · 설정 · 게임 종료 / 일시정지(Esc)
 const panel = (id) => { for (const k of ['mMain', 'mDiff', 'mSet', 'mGo', 'mQuit', 'mPause']) $(k).classList.toggle('hide', k !== id); G.menuPanel = id; };
@@ -612,10 +651,11 @@ function drawMini() {
   if (G.phase === 'play' && G.area === 'maze') for (let y = py - 2; y <= py + 2; y++) for (let x = px - 2; x <= px + 2; x++) if (G.map[y] && G.map[y][x] != null && los(p.x, p.z, cc(x), cc(y))) G.seen.add(y * W + x);
   const u = Math.floor(200 / W); mm.width = W * u; mm.height = H * u;
   mg.fillStyle = 'rgba(0,0,0,.65)'; mg.fillRect(0, 0, mm.width, mm.height);
-  for (const k of G.seen) { const x = k % W, y = (k / W) | 0; mg.fillStyle = G.map[y][x] ? '#5b5850' : G.safe.has(k) ? '#1f5e34' : '#262a33'; mg.fillRect(x * u, y * u, u, u); }
+  for (const k of G.seen) { const x = k % W, y = (k / W) | 0; mg.fillStyle = G.map[y][x] ? '#5b5850' : G.safe.has(k) ? '#8d96a8' : '#262a33'; mg.fillRect(x * u, y * u, u, u); }
   for (const q of G.drawers) if (G.seen.has(q.y * W + q.x)) { mg.fillStyle = q.open ? '#555' : '#c8934f'; mg.fillRect(q.x * u + u * 0.3, q.y * u + u * 0.3, u * 0.4, u * 0.4); }
   for (const q of G.cabs) if (G.seen.has(q.y * W + q.x)) { mg.fillStyle = '#6f9e94'; mg.fillRect(q.x * u + u * 0.25, q.y * u + u * 0.15, u * 0.5, u * 0.7); }
   const e = G.exit; if (G.seen.has(e.y * W + e.x)) { mg.fillStyle = '#7bff9a'; mg.fillRect(e.x * u, e.y * u, u, u); }
+  if (G.fin && (G.fin.stage === 'escape' || G.fin.open) && ((G.t * 3) | 0) % 2 === 0) { const s2 = G.stair; mg.fillStyle = '#ff8a2a'; mg.fillRect(s2.x * u - 1, s2.y * u - 1, u + 2, u + 2); }   // 탈출 땐 비상계단 칸이 주황으로 깜빡
   if (G.decoy && G.decoy.landed) { mg.fillStyle = '#55bbff'; mg.beginPath(); mg.arc(G.decoy.x / CS * u, G.decoy.z / CS * u, u * 0.45 + Math.sin(G.t * 8) * 1.2, 0, 7); mg.fill(); }
   for (const o of G.bosses || []) if (o.B.group.visible && (G.lit > 0 || (o.b.mode === 'chase' && G.p.hide < 0))) { mg.fillStyle = '#ff2a2a'; mg.beginPath(); mg.arc(o.b.x / CS * u, o.b.z / CS * u, u * 0.45, 0, 7); mg.fill(); }   // 조명탄·추격 중에만 대표님 위치
   const ax = p.x / CS * u, ay = p.z / CS * u, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -637,8 +677,9 @@ function guide() {
   if (G.area === 'intro') { t = G.readBoard ? '🚶 오른쪽 계단으로 걸어 내려가기 → 지하 1층' : '📢 벽의 공지를 읽어보자 (Space)'; tgt = G.readBoard ? G.introDoor : G.introBoard; }
   else if (G.area === 'maze') {
     if (F && F.stage === 'wait') t = '🛗 엘리베이터가 내려오는 중… 기다려';
+    else if (F && F.stage === 'hide' && F.open && p.hide < 0) { t = '🏃 주황 «비상계단» 문으로!! (Space · 미니맵 주황 칸)'; tgt = { x: G.stair.cx, z: G.stair.cz }; }
     else if (F && F.stage === 'hide') { t = p.hide >= 0 ? '🤫 숨죽이고 기다려… 대표님이 지나갈 때까지' : '🗄️ 엘리베이터 옆 캐비닛에 숨으세요!! (Space)'; if (p.hide < 0) { let bd = 1e9; for (const q of G.hallCabs) { const d = Math.hypot(q.cx - p.x, q.cz - p.z); if (d < bd) { bd = d; tgt = { x: q.cx, z: q.cz }; } } } }
-    else if (F && F.stage === 'escape') { t = p.hide >= 0 ? '🏃 Space로 캐비닛에서 나와서 → 초록 «비상구»로!' : '🏃 초록 «비상구» 문으로!! (Space)'; tgt = { x: G.stair.cx, z: G.stair.cz }; }
+    else if (F && F.stage === 'escape') { t = p.hide >= 0 ? '🏃 Space로 캐비닛에서 나와서 → 주황 «비상계단» 문으로!' : '🏃 주황 «비상계단» 문으로!! (Space · 미니맵 주황 칸)'; tgt = { x: G.stair.cx, z: G.stair.cz }; }
     else if (G.b.mode === 'chase' && p.hide < 0) t = '😱 도망가세요!! 캐비닛에 숨거나 흰 선 안으로!';
     else if (G.navUntil > G.t && navKey()) { const q = navKey(); t = `🧭 내비: 가장 가까운 열쇠까지 (${Math.ceil(G.navUntil - G.t)}초)`; tgt = { x: q.cx, z: q.cz }; }
     else if (p.slots + p.keys < 4) t = `🔑 서랍을 뒤져 열쇠 찾기 (${p.slots + p.keys}/4)` + (p.codeFound ? '' : ' · 📝 비밀번호 포스트잇도');
@@ -674,7 +715,7 @@ function facingProp() {
   const cands = G.props.filter(q => !(q.type === 'drawer' && q.open)).map(q => ({ q, x: q.cx, z: q.cz }));
   const e = G.exit; if (!G.fin) cands.push({ q: { type: 'exit' }, x: G.exitMesh.position.x, z: G.exitMesh.position.z });
   cands.push({ q: { type: 'stair' }, x: G.stair.cx, z: G.stair.cz });
-  if (G.fin && G.fin.stage === 'escape') { const dx = G.stair.cx - p.x, dz = G.stair.cz - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && (dx * fx + dz * fz) / d > 0.3) return { type: 'stair' }; }   // 탈출 때는 비상구 우선
+  if (G.fin && (G.fin.stage === 'escape' || G.fin.open)) { const dx = G.stair.cx - p.x, dz = G.stair.cz - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && (dx * fx + dz * fz) / d > 0.3) return { type: 'stair' }; }   // 탈출 때는 비상구 우선
   for (const c of cands) { const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > 2.1) continue; const dot = (dx * fx + dz * fz) / d; if (dot < 0.6) continue; const s = d - dot; if (s < bs) { bs = s; best = c.q; } }
   return best;
 }
@@ -694,7 +735,7 @@ function interact() {
     else toast('빈 서랍…', '#aaa', 900);
   } else if (q.type === 'cab') enterCab(q);
   else if (q.type === 'stair') {
-    if (!G.fin || G.fin.stage !== 'escape') return toast('🔒 비상계단 문이 잠겨 있다', '#ccc');
+    if (!G.fin || (G.fin.stage !== 'escape' && !G.fin.open)) return toast('🔒 비상계단 문이 잠겨 있다', '#ccc');
     return toStairs();
   }
   else if (q.type === 'exit') {
@@ -915,8 +956,11 @@ function finaleTick(dt) {
     }
   }
   if (F.stage === 'hide') {   // 대표님이 홀에 와서 두리번 → 홀 캐비닛 하나를 열어 봄 (inspect 끝나면 guard)
+    if (b.mode === 'search' || b.mode === 'patrol' || b.mode === 'noise') { b.mode = 'hunt'; b.path = []; b.repath = 0; }   // 쫓다 놓치면 다시 엘리베이터 홀로(예전엔 여기서 멈춰 진행이 안 됐음)
+    if ((b.mode === 'chase' || (b.lastSeen || 0) > F.t0 + 4.7) && !F.open) { F.open = 1; G.stair.light.intensity = 6; shout('비상계단이 열렸다!!', '#ff8a2a', 3000, '들켰다 — 주황 «비상계단» 문으로 뛰어!'); }
+    if (t > 75 && b.mode !== 'chase') b.mode = 'guard';   // 혹시라도 오래 걸리면 지키기로
     if (b.mode === 'guard') { F.stage = 'escape'; G.dark = 0; G.darkNext = 1e9; G.stair.light.intensity = 6;
-      shout('지금! 비상계단으로!!', '#7bd389', 3500, '대표님이 엘리베이터 앞을 지키는 중 — 조용히 초록 비상구로'); }
+      shout('지금! 비상계단으로!!', '#7bd389', 3500, '대표님이 엘리베이터를 지키는 중 — 조용히 주황 비상계단 문으로'); }
   }
 }
 function pickHallCab() { return G.hallCabs.length ? G.hallCabs[(Math.random() * G.hallCabs.length) | 0] : G.cabs[0]; }   // 셋 중 하나 = 1/3
@@ -1167,7 +1211,7 @@ function frame(now) {
     else { cam.position.set(p.x, 1.62 + (p.y || 0) + Math.sin(p.bob) * 0.045, p.z); cam.rotation.set(p.pitch, p.yaw, 0); }
     const q = p.hide < 0 ? facingProp() : null;
     $('prompt').style.display = q || p.hide >= 0 ? 'block' : 'none';
-    $('prompt').textContent = mk(p.hide >= 0 ? 'Space 나오기' : q ? (q.type === 'drawer' ? 'Space 서랍 열기' : q.type === 'cab' ? 'Space 캐비닛에 숨기' : q.type === 'stair' ? (G.fin && G.fin.stage === 'escape' ? 'Space 비상계단으로!' : '🔒 비상계단 (잠김)') : q.type === 'down' ? 'Space 계단으로 지하 1층 내려가기' : q.type === 'board' ? 'Space 공지 읽기' : q.type === 'keys' ? 'Space 조작법 보기' : p.slots + p.keys >= 4 ? 'Space 엘리베이터 (비밀번호)' : `E 열쇠 꽂기 (${p.slots + p.keys}/4)`) : '');
+    $('prompt').textContent = mk(p.hide >= 0 ? 'Space 나오기' : q ? (q.type === 'drawer' ? 'Space 서랍 열기' : q.type === 'cab' ? 'Space 캐비닛에 숨기' : q.type === 'stair' ? (G.fin && (G.fin.stage === 'escape' || G.fin.open) ? 'Space 비상계단으로!' : '🔒 비상계단 (잠김)') : q.type === 'down' ? 'Space 계단으로 지하 1층 내려가기' : q.type === 'board' ? 'Space 공지 읽기' : q.type === 'keys' ? 'Space 조작법 보기' : p.slots + p.keys >= 4 ? 'Space 엘리베이터 (비밀번호)' : `E 열쇠 꽂기 (${p.slots + p.keys}/4)`) : '');
     // 열린 서랍 움직임
     for (const dq of G.drawers) if (dq.open && dq.dr.position.z < 0.62) dq.dr.position.z += dt * 1.5;
     for (const dq of G.drawers) if (dq.item && dq.pickT != null) { const u = G.t - dq.pickT; if (u > 0.35) { dq.item.position.y = -0.07 + Math.min(0.25, (u - 0.35) * 0.5); dq.item.rotation.y += dt * 2; } if (u > 1.6 && dq.k !== 'code') { dq.item.visible = false; } }

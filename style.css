@@ -229,3 +229,16 @@ body.mobile #tPause{right:var(--R)!important}
 body.mobile #tFlash{right:calc(var(--R) + min(48px,13vh) + 10px)!important}
 body.mobile #joy{left:var(--L)!important}
 body.mobile #stat,body.mobile #mini{margin-left:0!important;left:var(--L)!important}
+
+/* 12/21 첫 화면(클릭하면 BGM 시작) */
+#tapStart{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .6s}
+#tapStart.off{opacity:0;pointer-events:none}
+#tapStart>div{text-align:center;color:#e9e2d6;padding:0 6vw}
+#tapStart b{display:block;font:900 clamp(28px,6vw,64px)/1.15 'Batang','Nanum Myeongjo',serif;letter-spacing:3px;white-space:nowrap;text-shadow:0 0 18px rgba(200,20,20,.55),3px 3px 0 #5a0a0a}
+#tapStart p{font:800 clamp(16px,2.4vw,26px) 'Malgun Gothic';margin:4vh 0 1vh;animation:tapBlink 1.6s ease-in-out infinite;word-break:keep-all}
+#tapStart small{font:600 clamp(12px,1.4vw,16px) 'Malgun Gothic';color:#777}
+@keyframes tapBlink{50%{opacity:.35}}
+/* 12/21 제목 «야근탈출 3D» 큰 화면에서 «3D» 잘림 → 패널 넓히고 글자 크기를 패널 폭에 맞춤 */
+#menu.title .menubox.side{width:clamp(340px,46vw,660px);container-type:inline-size}
+body.small #menu.title .menubox.side{width:100%}
+#menu .logo b{font-size:min(clamp(28px,min(6vw,10vh),84px),15cqi)!important;padding-right:6px}
