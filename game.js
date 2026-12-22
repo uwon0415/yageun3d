@@ -637,6 +637,10 @@ function los(ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.
 // ───────── 입력
 const K = G.keysDown;
 let locked = false;
+{ const el = renderer.domElement, rq = el.requestPointerLock.bind(el);   // 시점 튐 방지: 가속 없는 원시 입력 → 안 되면 보통 잠금
+  el.requestPointerLock = () => { let r; try { r = rq({ unadjustedMovement: true }); } catch { r = undefined; } if (r && r.catch) return r.catch(() => rq()); return r; }; }
+let lockAt = 0;
+addEventListener('blur', () => { for (const k in K) K[k] = false; });   // 창 전환 때 눌린 키가 안 떼져 계속 도는 것 방지
 addEventListener('keydown', e => {
   if (CO && CO.chatOn) return;   // 채팅 입력 중 — 글자는 입력칸이 받음
   if (e.code === 'Backquote') { e.preventDefault(); return bossKey(); }
@@ -663,10 +667,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { K[e.code] = false; });
 addEventListener('mousemove', e => {
+  if (performance.now() - lockAt < 120 || Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;   // 잠금 직후·크롬 순간 튐 값 무시
   if (!(locked || TEST) || G.phase === 'menu' || G.phase === 'end' || G.phase === 'peek') return;
   if (G.paused) return; const k = 0.0022 * SET.sens; if (G.p.hide >= 0 || G.p.rHide) { G.p.peek = clamp((G.p.peek || 0) - e.movementX * k, -0.45, 0.45); G.p.peekP = clamp((G.p.peekP || 0) - e.movementY * k, -0.12, 0.1); return; } G.p.yaw -= e.movementX * k; G.p.pitch = clamp(G.p.pitch - e.movementY * k, -1.3, 1.3);
 });
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !G.pad && !(CO && CO.chatOn)) pause(true); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; lockAt = performance.now(); if (!locked && !G.pad && !(CO && CO.chatOn)) pause(true); });
 renderer.domElement.addEventListener('click', () => { if ((G.phase === 'play' || G.phase === 'chase' || G.phase === 'room') && !locked && !TEST && !MOBILE) renderer.domElement.requestPointerLock(); });
 function startGame() { ac(); menuBgm(false); if (!TEST) setTimeout(() => gameBgm(true), 1200); if (MOBILE) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch {} } localStorage.setItem('ygDiff', DKEY); $('menu').classList.add('hide'); if ((!TEST || Q.has('story')) && !Q.has('nostory')) return startStory(); beginPlay(); }
 function beginPlay() { $('menu').classList.add('hide'); $('hud').classList.add('on'); $('cross').style.display = 'block'; G.phase = 'play'; G.area = 'intro'; G.world.visible = false; Object.assign(G.p, { x: IX - 2.5, z: 0.3, yaw: 0.35, pitch: 0 }); if (!TEST && !MOBILE) renderer.domElement.requestPointerLock(); toast(`🔑 지하 서랍에서 발전기 열쇠 4개 → ⚡ 발전기 → 🛗 엘리베이터\n먼저 벽의 공지를 읽어 보자`, '#fff', 5000); }
